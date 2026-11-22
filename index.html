@@ -347,7 +347,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       } else if (/optional/i.test(v)) {
         v = v.split(/\s*·\s*/).map((c) => {
           if (!/optional/i.test(c)) return c;
-          const mods = c.match(MODEL_RE) || [];
+          const mods = [...(c.match(MODEL_RE) || []), ...Object.keys(lib.parts || {}).filter((k) => k.length > 3 && c.includes(k))];
           if (!mods.length) return c;
           const on = mods.some(has), aside = c.match(/^(.*?\S)\s*\(([^()]*optional[^()]*)\)\s*$/i);
           if (aside && aside[2].replace(MODEL_RE, '').replace(/optional|[,;\s]/gi, '')) {          // "256 GB SSD (1 TB SSD optional, EM-908)"
@@ -411,6 +411,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     const M = ctx.machines.map(assembleMachine);
     const MULTI = M.length > 1;
     // office machines (bizhub) get the short offer: cover, letter, technical (specs + configuration + consumables), financial
+    const MAKERS_AR = [...new Set(M.map((m) => m.brandAr || 'كونيكا مينولتا'))].map((b) => b === 'كونيكا مينولتا' ? 'شركة كونيكا مينولتا باليابان' : 'شركة ' + b).join(' و');
     const SHORT = M.every((m) => m.kind === 'office' || /^bizhub/i.test(m.model));
     const MODELS = M.map((m) => m.model);
     const C = ctx.company;
@@ -520,7 +521,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
         table(w, [
           new TableRow({ children: [cell('End User / اسم العميل', w[0], { bold: true, color: ON_RED, fill: RED, head: true }), cell(customerEN, w[1], { bold: true })] }),
           new TableRow({ children: [cell(MULTI ? 'Machines / الماكينات' : 'Machine / الماكينة', w[0], { bold: true, color: ON_RED, fill: RED, head: true }),
-            cell(MODELS.map((m) => 'Konica Minolta ' + m), w[1], { bold: true })] }),
+            cell(M.map((m) => (m.brand || 'Konica Minolta') + ' ' + m.model), w[1], { bold: true })] }),
           new TableRow({ children: [cell('Pages Language / لغة الصفحات', w[0], { bold: true, color: ON_RED, fill: RED, head: true }), cell(lang, w[1])] }),
         ]),
         pageBreak(),
@@ -535,7 +536,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       label('Technical & Financial Offer  |  العرض الفني والمالي'),
       EN(SHORT ? 'Office Printing Solutions' : 'Digital Production Printing Solutions', { size: 44, bold: true, after: 40 }),
       AR([ar(SHORT ? 'حلول الطباعة المكتبية' : 'حلول الطباعة الرقمية الإنتاجية', { size: 30, bold: true, color: INK_SOFT, head: true })], { after: 160 }),
-      ...M.flatMap((m) => [P([t('Konica Minolta ' + m.model, { size: 28, bold: true, color: RED })], { after: 20 }), EN(m.tagline, { size: 20, color: MUTED, after: 100 })]),
+      ...M.flatMap((m) => [P([t((m.brand || 'Konica Minolta') + ' ' + m.model, { size: 28, bold: true, color: RED })], { after: 20 }), EN(m.tagline, { size: 20, color: MUTED, after: 100 })]),
     ];
     const oiW = [2300, 2519, 2300, 2519];
     const offerInfo = table(oiW, [
@@ -610,11 +611,11 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       const width = m.dims.reduce((s, d) => s + (Number(String(d[1]).split(' x ')[0].replace(/,/g, '')) || 0), 0);
       const weight = m.dims.reduce((s, d) => s + (Number(d[2]) || 0), 0);
       return [
-        H2(n, MULTI ? `Machine ${i + 1}: Konica Minolta ${m.model}` : `Konica Minolta ${m.model}`, MULTI ? `الماكينة ${ORD_AR[i]}` : 'الماكينة موضوع العرض', true),
+        H2(n, MULTI ? `Machine ${i + 1}: ${m.brand || 'Konica Minolta'} ${m.model}` : `${m.brand || 'Konica Minolta'} ${m.model}`, MULTI ? `الماكينة ${ORD_AR[i]}` : 'الماكينة موضوع العرض', true),
         H3(`${n}.1`, 'Main Engine', 'وحدة الطباعة الرئيسية'),
         specTable({ title: 'Main Engine', titleAr: 'وحدة الطباعة الرئيسية', rows: m.mainSpecs, part: '-' }),
         H3(`${n}.2`, 'Offered Configuration', 'مكونات الماكينة موضوع العرض'),
-        EN('Part numbers as per Konica Minolta Foliant configuration.', { size: 16, color: MUTED, after: 100 }),
+        EN(m.brand && m.brand !== 'Konica Minolta' ? 'Order numbers as per ' + m.brand + ' order codes.' : 'Part numbers as per Konica Minolta Foliant configuration.', { size: 16, color: MUTED, after: 100 }),
         table(cfgW, [
           hdr(cfgW, [['#', false, AlignmentType.CENTER], ['Category'], ['PN'], ['Model'], ['Q', false, AlignmentType.CENTER], ['Description in English'], ['الوصف باللغة العربية', true]]),
           ...m.config.map((r, j) => row(cfgW, [{ v: String(j + 1), align: AlignmentType.CENTER }, r.category, { v: r.pn, bold: true }, { v: r.model, bold: true },
@@ -648,11 +649,11 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       ];
     }
     const technical = [...sectionPage('1', 'Technical Offer', 'العرض الفني'), ...summary, ...M.flatMap(machineBlock), gap(6),
-      AR([ar('مواصفات التشغيل: ', { bold: true, size: 18 }), ar('جميع المواصفات المدرجة بالعرض الفني والعمر الافتراضي للماكينات ومستلزمات التشغيل وقطع الغيار تم قياسها بناءً على طباعة مقاس A4 وجه واحد على ورق وزن 80 جرام ونسبة التغطية الموضحة لكل صنف، مع حتمية الالتزام بظروف التشغيل القياسية المنصوص عليها من الجهة المصنعة – شركة كونيكا مينولتا باليابان.', { size: 18 })], { line: 280 })];
+      AR([ar('مواصفات التشغيل: ', { bold: true, size: 18 }), ar('جميع المواصفات المدرجة بالعرض الفني والعمر الافتراضي للماكينات ومستلزمات التشغيل وقطع الغيار تم قياسها بناءً على طباعة مقاس A4 وجه واحد على ورق وزن 80 جرام ونسبة التغطية الموضحة لكل صنف، مع حتمية الالتزام بظروف التشغيل القياسية المنصوص عليها من الجهة المصنعة – ' + MAKERS_AR + '.', { size: 18 })], { line: 280 })];
 
     // ---------- 2. strengths ----------
     const strengthSection = [...sectionPage('2', 'Offer Strengths', 'نقاط القوة بالعرض المقدم'),
-      ...M.flatMap((m, i) => [...(MULTI ? [H2(`2.${i + 1}`, `Konica Minolta ${m.model}`, `الماكينة ${ORD_AR[i]}`)] : []),
+      ...M.flatMap((m, i) => [...(MULTI ? [H2(`2.${i + 1}`, `${m.brand || 'Konica Minolta'} ${m.model}`, `الماكينة ${ORD_AR[i]}`)] : []),
         ...m.strengths.flatMap((s) => [bulletEN([t(s.enB, { bold: true }), t(s.enT)]), AR([ar(s.arB, { bold: true, color: RED }), ar(s.arT)], { after: 160, numbering: { reference: 'ba', level: 0 } })])])];
 
     // ---------- 3. financial ----------
@@ -751,7 +752,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     function shortBlock(m, i) {
       const n = `1.${i + 1}`, cfgW = [1300, 1500, 700, 3069, 3069], conW = [750, 1500, 1150, 2350, 2338, 1550];
       return [
-        H2(n, MULTI ? `Machine ${i + 1}: Konica Minolta ${m.model}` : `Konica Minolta ${m.model}`, MULTI ? `الماكينة ${ORD_AR[i]}` : 'الماكينة موضوع العرض', i > 0),
+        H2(n, MULTI ? `Machine ${i + 1}: ${m.brand || 'Konica Minolta'} ${m.model}` : `${m.brand || 'Konica Minolta'} ${m.model}`, MULTI ? `الماكينة ${ORD_AR[i]}` : 'الماكينة موضوع العرض', i > 0),
         m.picture ? P([imgFit(m.picture, 95, 60)], { align: AlignmentType.CENTER, after: 120, keepNext: true }) : P([ph('[Machine picture]')], { align: AlignmentType.CENTER, after: 120 }),
         specTable({ title: 'Main Specifications', titleAr: 'المواصفات الرئيسية', rows: m.mainSpecs, part: '-' }),
         gap(8),
@@ -935,6 +936,25 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     lib.append(el('span', { text: names.length ? 'Machines in library:' : 'The library is empty. Add a Foliant and the machine is built from its product guide in Drive.' }));
     names.forEach((n) => lib.append(el('span', { class: 'chip neutral', text: n })));
     lib.append(el('a', { href: 'https://docs.google.com/spreadsheets/d/' + PARTS_SHEET() + '/edit', target: '_blank', rel: 'noopener', text: 'Parts Library sheet' }));
+    renderNoFoliant();
+  }
+  // ---------- machines offered without a Foliant (OKI alternatives, ...): one button each, options picked on the card ----------
+  function renderNoFoliant() {
+    let box = $('noFol');
+    if (!box) { box = el('div', { id: 'noFol', style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 0' }); $('drop').after(box); }
+    box.textContent = '';
+    const list = Object.entries(S.lib).filter(([, l]) => l.noFoliant).sort((a, b) => String(a[1].model).localeCompare(String(b[1].model)));
+    if (!list.length) return;
+    box.append(el('span', { class: 'note', text: 'No Foliant? Add:' }));
+    for (const [id, l] of list) box.append(el('button', { class: 'btn', type: 'button', text: '+ ' + (l.brand && l.brand !== 'Konica Minolta' ? l.brand + ' ' : '') + l.model, onclick: () => addManual(id) }));
+  }
+  async function addManual(id) {
+    const l = S.lib[id]; if (!l) return;
+    const m = { uid: ++S.uid, file: 'No Foliant', status: 'ready', manual: true, source: 'manual', libId: id, picture: null, qty: '1', unitPrice: '', consumablePrices: {},
+      items: [{ category: 'Main body', model: l.model, qty: 1, code: l.mainBody.pn }] };
+    S.machines.push(m); renderAll();
+    const im = l.picture ? await img(l.picture).catch(() => null) : null;
+    if (im) { m.picture = Object.assign(im, { url: URL.createObjectURL(new Blob([im.data], { type: 'image/png' })) }); renderAll(); }
   }
   function autoBuild(m) { if (S.libReady && m.status === 'ready') buildFromDrive(m); }
 
@@ -1768,6 +1788,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
         m.status === 'reading' ? el('span', { class: 'chip neutral' }, [el('span', { class: 'spin' }), document.createTextNode(' Reading Foliant…')]) : null,
         m.status === 'ready' && m.source === 'claude' ? el('span', { class: 'chip warn', text: 'Read from picture: check every PN' }) : null,
         m.status === 'ready' && m.source === 'text' ? el('span', { class: 'chip ok', text: 'Read from PDF text' }) : null,
+        m.manual ? el('span', { class: 'chip neutral', text: 'Added without Foliant: pick the options below' }) : null,
         m.status === 'error' ? el('span', { class: 'chip bad', text: 'Could not read' }) : null,
         m.build && m.build.state === 'running' ? el('span', { class: 'chip neutral' }, [el('span', { class: 'spin' }), document.createTextNode(' Building from Drive…')]) : null,
         lib && lib.needsReview ? el('span', { class: 'chip warn', text: 'Built from Drive: check specs' }) : null,
@@ -1812,7 +1833,12 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       });
       const addRow = el('button', { class: 'link', text: '+ Add row', onclick: () => { m.items.push({ category: 'Accessories', model: '', qty: 1, code: '' }); renderAll(); } });
       const tbl = el('div', { class: 'tbl' }, [el('table', {}, [el('thead', {}, el('tr', {}, ['Group', 'Model', 'Qty', 'Order code (PN)', 'Status', ''].map((h) => el('th', { text: h })))), el('tbody', {}, rows)]), addRow]);
-      card.append(el('div', { class: 'card-body' }, [pic, el('div', { style: 'min-width:0' }, [buildMsg, libRow, tbl, lib ? folNote(m) : null, lib ? physNote(m) : null, lib ? consPanel(m) : null])]));
+      const optBox = m.manual && lib ? el('div', { style: 'margin:10px 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center' }, [
+        el('strong', { text: 'Options:' }),
+        ...Object.entries(lib.parts || {}).filter(([k]) => !m.items.some((it) => norm(it.model) === norm(k))).map(([k, p]) =>
+          el('button', { class: 'btn', type: 'button', text: '+ ' + k, title: (p.en || '') + (p.pn ? '  ·  ' + p.pn : ''),
+            onclick: () => { m.items.push({ category: p.category || 'Accessories', model: k, qty: 1, code: p.pn || '' }); renderAll(); } }))]) : null;
+      card.append(el('div', { class: 'card-body' }, [pic, el('div', { style: 'min-width:0' }, [buildMsg, libRow, tbl, optBox, lib ? folNote(m) : null, lib ? physNote(m) : null, lib ? consPanel(m) : null])]));
       box.append(card);
     });
   }
