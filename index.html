@@ -408,7 +408,13 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
   function buildOffer(ctx, D) {
     const { Paragraph, TextRun, ImageRun, Table, TableRow, TableCell, WidthType, ShadingType, AlignmentType, BorderStyle,
       VerticalAlign, Header, Footer, PageNumber, PageBreak, HeadingLevel, LevelFormat, TableLayoutType, Document } = D;
-    const M = ctx.machines.map(assembleMachine);
+    // main machines first, then alternatives: each alternative replaces one main machine in its own financial table
+    const M0 = ctx.machines.map((m, k) => Object.assign(assembleMachine(m), { _k: k,
+      alt: m.role === 'alt' && ctx.machines[m.altOf] && ctx.machines[m.altOf].role !== 'alt' ? m.altOf : null }));
+    const M = [...M0.filter((m) => m.alt == null), ...M0.filter((m) => m.alt != null)];
+    M.forEach((m, i) => { m.no = i + 1; });
+    M.forEach((m) => { m.altOfM = m.alt != null ? M.find((x) => x._k === m.alt) : null; });
+    const MAIN = M.filter((m) => !m.altOfM), ALTS = M.filter((m) => m.altOfM);
     const MULTI = M.length > 1;
     // office machines (bizhub) get the short offer: cover, letter, technical (specs + configuration + consumables), financial
     const MAKERS_AR = [...new Set(M.map((m) => m.brandAr || 'كونيكا مينولتا'))].map((b) => b === 'كونيكا مينولتا' ? 'شركة كونيكا مينولتا باليابان' : 'شركة ' + b).join(' و');
@@ -501,7 +507,10 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     const arLabel = (text) => AR([ar(text, { size: 20, bold: true, color: RED, head: true })], { after: 60, keepNext: true });
     const label = (text) => EN(text.toUpperCase(), { size: 16, bold: true, color: RED, after: 40, keepNext: true });
     const bulletEN = (children) => P(children, { numbering: { reference: 'b', level: 0 }, after: 50 });
-    const ORD_AR = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة'];
+    const ORD_AR = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة', 'التاسعة', 'العاشرة'];
+    const ALT_EN = (m) => (m.altOfM ? ` – alternative to Machine ${m.altOfM.no}` : '');
+    const ALT_AR = (m) => (m.altOfM ? ` (بديل للماكينة ${ORD_AR[m.altOfM.no - 1]})` : '');
+    const fullName = (m) => (m.brand || 'Konica Minolta') + ' ' + m.model;
     const machineWord = MULTI ? 'الماكينات' : 'الماكينة';
     const customerEN = val(ctx.customerEn, val(ctx.customerAr, '[Customer name]'));
 
@@ -521,7 +530,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
         table(w, [
           new TableRow({ children: [cell('End User / اسم العميل', w[0], { bold: true, color: ON_RED, fill: RED, head: true }), cell(customerEN, w[1], { bold: true })] }),
           new TableRow({ children: [cell(MULTI ? 'Machines / الماكينات' : 'Machine / الماكينة', w[0], { bold: true, color: ON_RED, fill: RED, head: true }),
-            cell(M.map((m) => (m.brand || 'Konica Minolta') + ' ' + m.model), w[1], { bold: true })] }),
+            cell(M.map((m) => fullName(m) + (m.altOfM ? ' (alternative / بديل)' : '')), w[1], { bold: true })] }),
           new TableRow({ children: [cell('Pages Language / لغة الصفحات', w[0], { bold: true, color: ON_RED, fill: RED, head: true }), cell(lang, w[1])] }),
         ]),
         pageBreak(),
@@ -570,12 +579,13 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       : 'والتي تعد من أنسب حلول الطباعة الرقمية للمطابع والمنشآت التي تحتاج إلى إنتاجية عالية وجودة طباعة ثابتة.';
     const letterIntro = MULTI
       ? [AR('تتشرف ' + CO + ' – قطاع حلول الطباعة الرقمية – بأن تتقدم لسيادتكم بالعرض الفني والمالي التالي للماكينات التالية:', { after: 80, line: 300 }),
-         ...M.map((m, i) => AR([ar(`${i + 1}.  `, { bold: true, color: RED }), ar(m.letterAr)], { after: 60, indent: { right: 360 } })),
-         AR(fitText, { after: 120, before: 60, line: 300 })]
+         ...M.map((m, i) => AR([ar(`${i + 1}.  `, { bold: true, color: RED }), ar(m.letterAr + (m.altOfM ? ` – كعرض بديل للبند ${m.altOfM.no}` : ''))], { after: 60, indent: { right: 360 } })),
+         AR(fitText, { after: ALTS.length ? 60 : 120, before: 60, line: 300 }),
+         ...(ALTS.length ? [AR(`ويتضمن العرض المالي عرضاً أساسياً${ALTS.length > 1 ? ' وعروضاً بديلة' : ' وعرضاً بديلاً'} لتتمكن جهتكم الموقرة من الاختيار بينها.`, { after: 120, line: 300 })] : [])]
       : [AR('تتشرف ' + CO + ' بأن تتقدم لسيادتكم بالعرض الفني والمالي التالي ل' + M[0].letterAr + '، ' + fitText, { after: 120, line: 300 })];
-    const toc = SHORT ? [['1', 'Technical Offer', 'العرض الفني'], ...M.map((m, i) => [`1.${i + 1}`, MULTI ? `Machine ${i + 1}: ${m.model}` : m.model, MULTI ? `الماكينة ${ORD_AR[i]}` : 'الماكينة موضوع العرض']),
+    const toc = SHORT ? [['1', 'Technical Offer', 'العرض الفني'], ...M.map((m, i) => [`1.${i + 1}`, MULTI ? `Machine ${i + 1}: ${m.model}${ALT_EN(m)}` : m.model, MULTI ? `الماكينة ${ORD_AR[i]}${ALT_AR(m)}` : 'الماكينة موضوع العرض']),
       ['2', 'Financial Offer', 'العرض المالي']] : [['1', 'Technical Offer', 'العرض الفني'], ['1.1', 'Technical Offer Summary', 'ملخص العرض الفني'],
-      ...M.map((m, i) => [`1.${i + 2}`, MULTI ? `Machine ${i + 1}: ${m.model}` : m.model, MULTI ? `الماكينة ${ORD_AR[i]}` : 'الماكينة موضوع العرض']),
+      ...M.map((m, i) => [`1.${i + 2}`, MULTI ? `Machine ${i + 1}: ${m.model}${ALT_EN(m)}` : m.model, MULTI ? `الماكينة ${ORD_AR[i]}${ALT_AR(m)}` : 'الماكينة موضوع العرض']),
       ...(STRENGTHS ? [['2', 'Offer Strengths', 'نقاط القوة بالعرض المقدم']] : []), [N_FIN, 'Financial Offer', 'العرض المالي'],
       [N_AS, 'After-Sales Services', 'خدمات ما بعد البيع'], ...(ATTACH ? [[N_ATT, 'Attachments', 'المرفقات']] : [])];
     const letter = [
@@ -611,7 +621,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       const width = m.dims.reduce((s, d) => s + (Number(String(d[1]).split(' x ')[0].replace(/,/g, '')) || 0), 0);
       const weight = m.dims.reduce((s, d) => s + (Number(d[2]) || 0), 0);
       return [
-        H2(n, MULTI ? `Machine ${i + 1}: ${m.brand || 'Konica Minolta'} ${m.model}` : `${m.brand || 'Konica Minolta'} ${m.model}`, MULTI ? `الماكينة ${ORD_AR[i]}` : 'الماكينة موضوع العرض', true),
+        H2(n, MULTI ? `Machine ${i + 1}: ${m.brand || 'Konica Minolta'} ${m.model}${ALT_EN(m)}` : `${m.brand || 'Konica Minolta'} ${m.model}`, MULTI ? `الماكينة ${ORD_AR[i]}${ALT_AR(m)}` : 'الماكينة موضوع العرض', true),
         H3(`${n}.1`, 'Main Engine', 'وحدة الطباعة الرئيسية'),
         specTable({ title: 'Main Engine', titleAr: 'وحدة الطباعة الرئيسية', rows: m.mainSpecs, part: '-' }),
         H3(`${n}.2`, 'Offered Configuration', 'مكونات الماكينة موضوع العرض'),
@@ -660,32 +670,40 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     const finW = [700, 1300, 3138, 900, 1800, 1800];
     const CUR = CURRENCIES[ctx.currency] || CURRENCIES.EGP, INCL = !!ctx.pricesIncludeVat;
     const CUR2 = CURRENCIES[ctx.consCurrency] || CUR;   // consumables can be priced in another currency than the machines
-    const PM = priceMath(M.map((m) => ({ unit: m.unitPrice, qty: m.qty })), INCL);
+    const PM = priceMath(MAIN.map((m) => ({ unit: m.unitPrice, qty: m.qty })), INCL);
     const money = (x) => (x == null ? '[ ]' : Number.isInteger(x) ? fmt(x) : x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     const sumRow = (label, value, strong) => new TableRow({ cantSplit: true, children: [
       cell(label, finW.slice(0, 5).reduce((a, b) => a + b, 0), { span: 5, fill: strong ? INK_SOFT : SURF2, color: strong ? WHITE : INK, bold: true, rtl: true }),
       cell(money(value), finW[5], { fill: SURF2, bold: true, align: AlignmentType.CENTER })] });
-    const financial = [...(SHORT ? [H2('2', 'Financial Offer', 'العرض المالي', true)] : sectionPage(N_FIN, 'Financial Offer', 'العرض المالي', 'Arabic  |  عربي')),
-      AR('تتشرف ' + CO + ' – قطاع حلول الطباعة الرقمية – بأن تتقدم لجهتكم الموقرة بالعرض المالي التالي:', { after: 140 }),
-      table(finW, [
+    const ALT_FILL = 'FFF4D6';
+    const finTable = (list, pm, hi) => table(finW, [
         hdr(finW, [['م', true, AlignmentType.CENTER], ['الماركة', true], ['الموديل / الوصف', true], ['الكمية', true, AlignmentType.CENTER],
           [`سعر الوحدة ${CUR.inWords} (غير شامل الضريبة)`, true, AlignmentType.CENTER], [`إجمالي السعر ${CUR.inWords} (غير شامل الضريبة)`, true, AlignmentType.CENTER]]),
-        ...M.map((m, i) => new TableRow({ cantSplit: true, children: [
-          cell(String(i + 1), finW[0], { align: AlignmentType.CENTER, bold: true }),
-          cell([AR([ar(m.brandAr, { bold: true, size: 18 })], { after: 20 }), EN(m.brand, { bold: true, size: 16, color: MUTED, after: 0, align: AlignmentType.RIGHT })], finW[1]),
+        ...list.map((m, i) => { const f = m === hi ? ALT_FILL : undefined; return new TableRow({ cantSplit: true, children: [
+          cell(String(m.no), finW[0], { align: AlignmentType.CENTER, bold: true, fill: f }),
+          cell([AR([ar(m.brandAr, { bold: true, size: 18 })], { after: 20 }), EN(m.brand, { bold: true, size: 16, color: MUTED, after: 0, align: AlignmentType.RIGHT })], finW[1], { fill: f }),
           cell([EN(m.model, { bold: true, color: RED, size: 20, after: 40, align: AlignmentType.RIGHT }),
+            ...(m === hi ? [AR([ar(`بديل للبند ${m.altOfM.no}`, { size: 16, bold: true })], { after: 20 })] : []),
             ...(m.includedShort.length ? [AR([ar('شاملة الوحدات التالية:', { size: 16, bold: true })], { after: 20 }),
-            ...m.includedShort.map((s) => EN(s, { size: 16, color: INK_SOFT, after: 0, align: AlignmentType.RIGHT }))] : [AR([ar(m.mainBody.ar, { size: 16 })], { after: 0 })])], finW[2]),
-          cell(String(m.qty), finW[3], { align: AlignmentType.CENTER, bold: true }),
-          cell(money(PM.lines[i].unitEx), finW[4], { align: AlignmentType.CENTER }),
-          cell(money(PM.lines[i].lineEx), finW[5], { align: AlignmentType.CENTER }),
-        ] })),
-        sumRow('الإجمالي غير شامل ضريبة القيمة المضافة', PM.grandEx),
-        sumRow('ضريبة القيمة المضافة 14%', PM.vat),
-        sumRow(`الإجمالي شامل ضريبة القيمة المضافة (${CUR.name})`, PM.grandInc, true),
-        new TableRow({ children: [cell(AR([PM.grandInc != null ? ar(amountWords(PM.grandInc, CUR.code), { bold: true }) : arph('[المبلغ بالحروف]', { bold: true })],
+            ...m.includedShort.map((s) => EN(s, { size: 16, color: INK_SOFT, after: 0, align: AlignmentType.RIGHT }))] : [AR([ar(m.mainBody.ar, { size: 16 })], { after: 0 })])], finW[2], { fill: f }),
+          cell(String(m.qty), finW[3], { align: AlignmentType.CENTER, bold: true, fill: f }),
+          cell(money(pm.lines[i].unitEx), finW[4], { align: AlignmentType.CENTER, fill: f }),
+          cell(money(pm.lines[i].lineEx), finW[5], { align: AlignmentType.CENTER, fill: f }),
+        ] }); }),
+        sumRow('الإجمالي غير شامل ضريبة القيمة المضافة', pm.grandEx),
+        sumRow('ضريبة القيمة المضافة 14%', pm.vat),
+        sumRow(`الإجمالي شامل ضريبة القيمة المضافة (${CUR.name})`, pm.grandInc, true),
+        new TableRow({ children: [cell(AR([pm.grandInc != null ? ar(amountWords(pm.grandInc, CUR.code), { bold: true }) : arph('[المبلغ بالحروف]', { bold: true })],
           { after: 0, align: AlignmentType.CENTER }), W, { span: 6 })] }),
-      ], { rtl: true }),
+      ], { rtl: true });
+    const financial = [...(SHORT ? [H2('2', 'Financial Offer', 'العرض المالي', true)] : sectionPage(N_FIN, 'Financial Offer', 'العرض المالي', 'Arabic  |  عربي')),
+      AR('تتشرف ' + CO + ' – قطاع حلول الطباعة الرقمية – بأن تتقدم لجهتكم الموقرة بالعرض المالي التالي:', { after: 140 }),
+      ...(ALTS.length ? [arLabel('العرض المالي الأساسي')] : []),
+      finTable(MAIN, PM, null),
+      ...ALTS.flatMap((a, j) => { const list = MAIN.map((m) => (m === a.altOfM ? a : m)), pm = priceMath(list.map((m) => ({ unit: m.unitPrice, qty: m.qty })), INCL);
+        return [gap(10), arLabel(ALTS.length > 1 ? `العرض المالي البديل (${j + 1})` : 'العرض المالي البديل'),
+          AR(`في حالة اختيار ${fullName(a)} (البند ${a.no}) بديلاً عن ${fullName(a.altOfM)} (البند ${a.altOfM.no}) يكون العرض المالي كالتالي:`, { after: 100 }),
+          finTable(list, pm, a)]; }),
       gap(10), arLabel('بنود التعاقد'),
       (() => { const w = [2000, 7638], D0 = ctx;
         const terms = [
@@ -752,7 +770,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     function shortBlock(m, i) {
       const n = `1.${i + 1}`, cfgW = [1300, 1500, 700, 3069, 3069], conW = [750, 1500, 1150, 2350, 2338, 1550];
       return [
-        H2(n, MULTI ? `Machine ${i + 1}: ${m.brand || 'Konica Minolta'} ${m.model}` : `${m.brand || 'Konica Minolta'} ${m.model}`, MULTI ? `الماكينة ${ORD_AR[i]}` : 'الماكينة موضوع العرض', i > 0),
+        H2(n, MULTI ? `Machine ${i + 1}: ${m.brand || 'Konica Minolta'} ${m.model}${ALT_EN(m)}` : `${m.brand || 'Konica Minolta'} ${m.model}`, MULTI ? `الماكينة ${ORD_AR[i]}${ALT_AR(m)}` : 'الماكينة موضوع العرض', i > 0),
         m.picture ? P([imgFit(m.picture, 95, 60)], { align: AlignmentType.CENTER, after: 120, keepNext: true }) : P([ph('[Machine picture]')], { align: AlignmentType.CENTER, after: 120 }),
         specTable({ title: 'Main Specifications', titleAr: 'المواصفات الرئيسية', rows: m.mainSpecs, part: '-' }),
         gap(8),
@@ -1780,10 +1798,11 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
   function renderCards() {
     const box = $('cards'); box.textContent = '';
     if (!S.machines.length) { box.append(el('p', { class: 'empty', text: 'No machines yet. The offer is built from the machines you add here.' })); return; }
-    S.machines.forEach((m, idx) => {
-      const lib = m.libId && S.lib[m.libId];
+    S.machines.forEach((m) => {
+      const lib = m.libId && S.lib[m.libId], idx = offerOrder().indexOf(m);
       const head = el('div', { class: 'card-head' }, [
         el('span', { class: 'model', text: lib ? `Machine ${idx + 1}: ${lib.model}` : `Machine ${idx + 1}` }),
+        m.status === 'ready' ? rolePick(m) : null,
         el('span', { class: 'file', text: m.file, title: m.file }),
         m.status === 'reading' ? el('span', { class: 'chip neutral' }, [el('span', { class: 'spin' }), document.createTextNode(' Reading Foliant…')]) : null,
         m.status === 'ready' && m.source === 'claude' ? el('span', { class: 'chip warn', text: 'Read from picture: check every PN' }) : null,
@@ -1855,6 +1874,23 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       onclick: () => { if (get() === c) return; set(c); try { localStorage.setItem(key, c); } catch (e) {} renderPrices(); } }));
     return el('div', { class: 'field' }, [el('label', { text: label }), wrap]);
   }
+  // ---------- main / alternative: an alternative replaces one main machine in its own financial table ----------
+  const isAlt = (m) => m.role === 'alt' && S.machines.some((x) => x.uid === m.altOf && x.role !== 'alt');
+  const offerOrder = () => [...S.machines.filter((m) => !isAlt(m)), ...S.machines.filter(isAlt)];
+  const machineName = (m) => { const l = m.libId && S.lib[m.libId]; return `Machine ${offerOrder().indexOf(m) + 1}${l ? ': ' + l.model : ''}`; };
+  function rolePick(m) {
+    const others = S.machines.filter((x) => x !== m && x.role !== 'alt' && x.status === 'ready');
+    const set = (r) => { if (r === 'alt' && !others.length) return; m.role = r; if (r === 'alt' && !others.some((x) => x.uid === m.altOf)) m.altOf = others[0].uid;
+      if (r === 'alt') S.machines.forEach((x) => { if (x.role === 'alt' && x.altOf === m.uid) x.role = 'main'; }); renderAll(); };
+    const pick = el('div', { class: 'co-pick', role: 'group', 'aria-label': 'Main or alternative', style: 'margin-left:0' }, [
+      el('button', { type: 'button', 'aria-pressed': m.role !== 'alt' ? 'true' : 'false', text: 'Main', onclick: () => set('main') }),
+      el('button', { type: 'button', 'aria-pressed': m.role === 'alt' ? 'true' : 'false', text: 'Alternative', disabled: !others.length && m.role !== 'alt' ? true : null,
+        title: others.length ? 'Offer this machine as an alternative to another machine' : 'Add another machine first', onclick: () => set('alt') })]);
+    if (m.role !== 'alt') return pick;
+    const sel = el('select', { 'aria-label': 'Alternative to', style: 'width:auto;min-height:36px' }, others.map((x) => el('option', { value: String(x.uid), text: 'to ' + machineName(x), selected: x.uid === m.altOf ? true : null })));
+    sel.addEventListener('change', () => { m.altOf = Number(sel.value); renderAll(); });
+    return el('span', { style: 'display:inline-flex;gap:8px;align-items:center' }, [pick, sel]);
+  }
   function renderPrices() {
     const box = $('prices'); box.textContent = '';
     const ready = S.machines.filter((m) => m.status === 'ready' && m.libId && S.lib[m.libId]);
@@ -1871,7 +1907,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       const cons = el('table', {}, [el('thead', {}, el('tr', {}, [el('th', { text: 'Consumable' }), el('th', { text: 'Description' }), el('th', { text: priceLabel(CCUR) })])),
         el('tbody', {}, lib.priceList.map(([item, arDesc]) => el('tr', {}, [el('td', { text: item }), el('td', { class: 'ar', text: arDesc }),
           el('td', {}, pin(m.consumablePrices[item] || '', (v) => (m.consumablePrices[item] = v), item + ' price'))])))]);
-      box.append(el('div', { class: 'price-block' }, [el('h3', { text: lib.model }), top,
+      box.append(el('div', { class: 'price-block' }, [el('h3', { text: machineName(m) + (isAlt(m) ? '  ·  alternative to ' + machineName(S.machines.find((x) => x.uid === m.altOf)) : '') }), top,
         curToggle('Consumables currency', consCode, (c) => (CCUR = c), 'offer.consCurrency'), el('div', { class: 'tbl' }, cons)]));
     }
     box.append(el('div', { class: 'total', id: 'total' })); renderTotal();
@@ -1879,11 +1915,14 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
   function renderTotal() {
     const t = $('total'); if (!t) return; t.textContent = '';
     const ready = S.machines.filter((m) => m.status === 'ready' && m.libId && S.lib[m.libId]);
-    const pm = InfinityOffer.priceMath(ready.map((m) => ({ unit: num(m.unitPrice), qty: num(m.qty) || 1 })), typedIncl());
+    const mains = ready.filter((m) => !isAlt(m)), alts = ready.filter(isAlt);
+    const pm = InfinityOffer.priceMath(mains.map((m) => ({ unit: num(m.unitPrice), qty: num(m.qty) || 1 })), typedIncl());
     if (pm.grandInc == null) { t.append(el('span', { class: 'note', text: 'Total: add every machine price to see the total and the amount in words.' })); return; }
     const c = curCode(), f2 = (x) => x.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(x) ? 0 : 2, maximumFractionDigits: 2 });
     t.append(el('span', { text: `Excl. VAT ${f2(pm.grandEx)} ${c}  ·  VAT 14% ${f2(pm.vat)} ${c}  ·  Total incl. VAT` }), el('span', { class: 'big', text: f2(pm.grandInc) + ' ' + c }),
       el('span', { class: 'words', text: InfinityOffer.amountWords(pm.grandInc, c) }));
+    for (const a of alts) { const pa = InfinityOffer.priceMath(mains.map((m) => (m.uid === a.altOf ? a : m)).map((m) => ({ unit: num(m.unitPrice), qty: num(m.qty) || 1 })), typedIncl());
+      if (pa.grandInc != null) t.append(el('span', { class: 'note', style: 'display:block', text: `Alternative offer (${machineName(a)} instead of ${machineName(S.machines.find((x) => x.uid === a.altOf))}): total incl. VAT ${pa.grandInc.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${c}` })); }
   }
 
   function renderTodo() {
@@ -2095,7 +2134,8 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       const models = new Set(ready.flatMap((m) => m.items.map((i) => i.model)));
       for (const mo of models) { const dp = await drivePic(mo); if (dp) partImgs[mo] = dp; else if (partsMap[mo]) partImgs[mo] = await img(partsMap[mo]); }
       const ci = companyInfo(CO);
-      const ctx = { company: Object.assign({}, ci.company, { color: ci.color, onColor: ci.onColor }), machines: ready.map((m) => ({ lib: dealLib(m), phys: m.folPhys, items: m.items, picture: m.picture, qty: m.qty, unitPrice: m.unitPrice, consumablePrices: m.consumablePrices })),
+      const ctx = { company: Object.assign({}, ci.company, { color: ci.color, onColor: ci.onColor }), machines: ready.map((m) => ({ lib: dealLib(m), phys: m.folPhys, items: m.items, picture: m.picture, qty: m.qty, unitPrice: m.unitPrice, consumablePrices: m.consumablePrices,
+        role: isAlt(m) ? 'alt' : 'main', altOf: isAlt(m) ? ready.findIndex((x) => x.uid === m.altOf) : -1 })),
         images: { header: await img(ci.header), logo: await img(ci.logo), parts: partImgs }, fonts: { kufiR: await asset(A.kufiR), kufiB: await asset(A.kufiB) } };
       for (const k of FIELDS) ctx[k] = $(k).value;
       ctx.attachments = $('withAttach').checked;
@@ -2110,8 +2150,8 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       if (!S.caps.downloads) throw new Error('Downloads are not available in this view. Open the page in claude.ai.' + (saved ? ' The offer was saved to Drive as ' + name + '.' : ''));
       await S.caps.downloads.save({ filename: name, data: out });
       rememberPayTerm(ctx.payment);
-      { const pm = InfinityOffer.priceMath(ctx.machines.map((m) => ({ unit: num(m.unitPrice), qty: num(m.qty) || 1 })), ctx.pricesIncludeVat);
-        logOffer({ by: $('preparedBy').value.trim(), customer: (ctx.customerEn || ctx.customerAr || '').trim(), models: ready.map((m) => S.lib[m.libId].model + ((num(m.qty) || 1) > 1 ? ' x ' + num(m.qty) : '')).join(' + '),
+      { const pm = InfinityOffer.priceMath(ctx.machines.filter((m) => m.role !== 'alt').map((m) => ({ unit: num(m.unitPrice), qty: num(m.qty) || 1 })), ctx.pricesIncludeVat);
+        logOffer({ by: $('preparedBy').value.trim(), customer: (ctx.customerEn || ctx.customerAr || '').trim(), models: ready.map((m) => S.lib[m.libId].model + ((num(m.qty) || 1) > 1 ? ' x ' + num(m.qty) : '') + (isAlt(m) ? ' (alternative)' : '')).join(' + '),
           total: pm.grandInc != null ? pm.grandInc.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '', currency: ctx.currency, file: name,
           drive: saved ? 'Saved' : (driveErr ? 'Not saved' : 'Skipped'), config: configText(ready), company: ci.company.nameEn || '', deviceId: DEVICE.id, device: DEVICE.info }); }
       status.className = driveErr ? 'status err' : 'status ok'; status.textContent = '';
