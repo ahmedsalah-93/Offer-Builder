@@ -402,7 +402,10 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     for (let i = 0; i < models.length; i += 3) shortLines.push(models.slice(i, i + 3).join('  ·  '));
     const strengths = lib.strengths.filter((s) => !s.needs || models.includes(s.needs));
     return Object.assign({}, lib, { config, dims, details, mainSpecs, tagline, includedShort: shortLines, strengths, picture: m.picture, physTotal: m.phys ? m.phys.total : null,
-      qty: num(m.qty) || 1, unitPrice: num(m.unitPrice), consumablePrices: m.consumablePrices || {} });
+      qty: num(m.qty) || 1, unitPrice: num(m.unitPrice), consumablePrices: m.consumablePrices || {},
+      // consumables the customer buys with the machine: priced in the financial table, under their machine
+      offerCons: (lib.priceList || []).filter((p) => m.consInOffer && m.consInOffer[p[0]] != null).map((p) => ({ item: p[0], ar: p[1],
+        qty: num(m.consInOffer[p[0]]) || 1, unit: num((m.consumablePrices || {})[p[0]]) })) });
   }
 
   function buildOffer(ctx, D) {
@@ -670,16 +673,27 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     const finW = [700, 1300, 3138, 900, 1800, 1800];
     const CUR = CURRENCIES[ctx.currency] || CURRENCIES.EGP, INCL = !!ctx.pricesIncludeVat;
     const CUR2 = CURRENCIES[ctx.consCurrency] || CUR;   // consumables can be priced in another currency than the machines
-    const PM = priceMath(MAIN.map((m) => ({ unit: m.unitPrice, qty: m.qty })), INCL);
+    const SAME = CUR.code === CUR2.code;   // consumables join the machines' table only when both are in one currency
+    const rowsOf = (list, cons) => list.flatMap((m) => [...(cons === 'only' ? [] : [{ m }]), ...(cons ? m.offerCons.map((c, k) => ({ m, c, k })) : [])]);
+    const pmOf = (rows) => priceMath(rows.map((r) => (r.c ? { unit: r.c.unit, qty: r.c.qty } : { unit: r.m.unitPrice, qty: r.m.qty })), INCL);
+    const PM = pmOf(rowsOf(MAIN, SAME));
     const money = (x) => (x == null ? '[ ]' : Number.isInteger(x) ? fmt(x) : x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     const sumRow = (label, value, strong) => new TableRow({ cantSplit: true, children: [
       cell(label, finW.slice(0, 5).reduce((a, b) => a + b, 0), { span: 5, fill: strong ? INK_SOFT : SURF2, color: strong ? WHITE : INK, bold: true, rtl: true }),
       cell(money(value), finW[5], { fill: SURF2, bold: true, align: AlignmentType.CENTER })] });
     const ALT_FILL = 'FFF4D6';
-    const finTable = (list, pm, hi) => table(finW, [
+    const finTable = (rows, pm, hi, cur = CUR) => table(finW, [
         hdr(finW, [['م', true, AlignmentType.CENTER], ['الماركة', true], ['الموديل / الوصف', true], ['الكمية', true, AlignmentType.CENTER],
-          [`سعر الوحدة ${CUR.inWords} (غير شامل الضريبة)`, true, AlignmentType.CENTER], [`إجمالي السعر ${CUR.inWords} (غير شامل الضريبة)`, true, AlignmentType.CENTER]]),
-        ...list.map((m, i) => { const f = m === hi ? ALT_FILL : undefined; return new TableRow({ cantSplit: true, children: [
+          [`سعر الوحدة ${cur.inWords} (غير شامل الضريبة)`, true, AlignmentType.CENTER], [`إجمالي السعر ${cur.inWords} (غير شامل الضريبة)`, true, AlignmentType.CENTER]]),
+        ...rows.map(({ m, c, k }, i) => { const f = m === hi ? ALT_FILL : undefined;
+          if (c) return new TableRow({ cantSplit: true, children: [
+            cell(`${m.no}.${k + 1}`, finW[0], { align: AlignmentType.CENTER, fill: f }),
+            cell([AR([ar(m.brandAr, { bold: true, size: 18 })], { after: 20 }), EN(m.brand, { bold: true, size: 16, color: MUTED, after: 0, align: AlignmentType.RIGHT })], finW[1], { fill: f }),
+            cell([EN(c.item, { bold: true, size: 18, after: 20, align: AlignmentType.RIGHT }), AR([ar('خامات تشغيل ' + m.model + ': ', { size: 16, bold: true }), ar(c.ar, { size: 16 })], { after: 0 })], finW[2], { fill: f }),
+            cell(String(c.qty), finW[3], { align: AlignmentType.CENTER, bold: true, fill: f }),
+            cell(money(pm.lines[i].unitEx), finW[4], { align: AlignmentType.CENTER, fill: f }),
+            cell(money(pm.lines[i].lineEx), finW[5], { align: AlignmentType.CENTER, fill: f })] });
+          return new TableRow({ cantSplit: true, children: [
           cell(String(m.no), finW[0], { align: AlignmentType.CENTER, bold: true, fill: f }),
           cell([AR([ar(m.brandAr, { bold: true, size: 18 })], { after: 20 }), EN(m.brand, { bold: true, size: 16, color: MUTED, after: 0, align: AlignmentType.RIGHT })], finW[1], { fill: f }),
           cell([EN(m.model, { bold: true, color: RED, size: 20, after: 40, align: AlignmentType.RIGHT }),
@@ -692,18 +706,23 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
         ] }); }),
         sumRow('الإجمالي غير شامل ضريبة القيمة المضافة', pm.grandEx),
         sumRow('ضريبة القيمة المضافة 14%', pm.vat),
-        sumRow(`الإجمالي شامل ضريبة القيمة المضافة (${CUR.name})`, pm.grandInc, true),
-        new TableRow({ children: [cell(AR([pm.grandInc != null ? ar(amountWords(pm.grandInc, CUR.code), { bold: true }) : arph('[المبلغ بالحروف]', { bold: true })],
+        sumRow(`الإجمالي شامل ضريبة القيمة المضافة (${cur.name})`, pm.grandInc, true),
+        new TableRow({ children: [cell(AR([pm.grandInc != null ? ar(amountWords(pm.grandInc, cur.code), { bold: true }) : arph('[المبلغ بالحروف]', { bold: true })],
           { after: 0, align: AlignmentType.CENTER }), W, { span: 6 })] }),
       ], { rtl: true });
     const financial = [...(SHORT ? [H2('2', 'Financial Offer', 'العرض المالي', true)] : sectionPage(N_FIN, 'Financial Offer', 'العرض المالي', 'Arabic  |  عربي')),
       AR('تتشرف ' + CO + ' – قطاع حلول الطباعة الرقمية – بأن تتقدم لجهتكم الموقرة بالعرض المالي التالي:', { after: 140 }),
       ...(ALTS.length ? [arLabel('العرض المالي الأساسي')] : []),
-      finTable(MAIN, PM, null),
-      ...ALTS.flatMap((a, j) => { const list = MAIN.map((m) => (m === a.altOfM ? a : m)), pm = priceMath(list.map((m) => ({ unit: m.unitPrice, qty: m.qty })), INCL);
+      finTable(rowsOf(MAIN, SAME), PM, null),
+      // consumables priced in another currency: their own table and total, after the machines
+      ...(!SAME && MAIN.some((m) => m.offerCons.length) ? [gap(10), arLabel('خامات التشغيل المدرجة بالعرض'),
+        finTable(rowsOf(MAIN, 'only'), pmOf(rowsOf(MAIN, 'only')), null, CUR2)] : []),
+      ...ALTS.flatMap((a, j) => { const list = MAIN.map((m) => (m === a.altOfM ? a : m)), rows = rowsOf(list, SAME);
+        const consOwn = !SAME && (a.offerCons.length || a.altOfM.offerCons.length) && list.some((m) => m.offerCons.length);
         return [gap(10), arLabel(ALTS.length > 1 ? `العرض المالي البديل (${j + 1})` : 'العرض المالي البديل'),
           AR(`في حالة اختيار ${fullName(a)} (البند ${a.no}) بديلاً عن ${fullName(a.altOfM)} (البند ${a.altOfM.no}) يكون العرض المالي كالتالي:`, { after: 100 }),
-          finTable(list, pm, a)]; }),
+          finTable(rows, pmOf(rows), a),
+          ...(consOwn ? [gap(6), finTable(rowsOf(list, 'only'), pmOf(rowsOf(list, 'only')), a, CUR2)] : [])]; }),
       gap(10), arLabel('بنود التعاقد'),
       (() => { const w = [2000, 7638], D0 = ctx;
         const terms = [
@@ -1904,9 +1923,17 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
         el('div', { class: 'field' }, [el('label', { text: 'Number of machines' }), pin(m.qty, (v) => (m.qty = v), 'Number of machines')]),
         el('div', { class: 'field' }, [el('label', { text: priceLabel() }), pin(m.unitPrice, (v) => (m.unitPrice = v), 'Unit price')]),
       ]);
-      const cons = el('table', {}, [el('thead', {}, el('tr', {}, [el('th', { text: 'Consumable' }), el('th', { text: 'Description' }), el('th', { text: priceLabel(CCUR) })])),
+      const inOff = m.consInOffer || (m.consInOffer = {});
+      // ticked consumables are sold with the machine: they go into the financial table with this quantity
+      const offerPick = (item) => { const on = inOff[item] != null;
+        const cb = el('input', { type: 'checkbox', 'aria-label': item + ' in the quotation', style: 'width:20px;height:20px;min-height:0;flex:none' }); cb.checked = on;
+        const q = el('input', { value: on ? String(inOff[item]) : '1', inputmode: 'numeric', 'aria-label': item + ' quantity in the quotation', title: 'Quantity', style: 'width:64px' }); q.hidden = !on;
+        cb.addEventListener('change', () => { if (cb.checked) inOff[item] = num(q.value) || 1; else delete inOff[item]; q.hidden = !cb.checked; renderTotal(); });
+        q.addEventListener('input', () => { if (cb.checked) inOff[item] = num(q.value) || 1; renderTotal(); });
+        return el('label', { style: 'display:inline-flex;gap:8px;align-items:center;margin:0' }, [cb, q]); };
+      const cons = el('table', {}, [el('thead', {}, el('tr', {}, [el('th', { text: 'Consumable' }), el('th', { text: 'Description' }), el('th', { text: priceLabel(CCUR) }), el('th', { text: 'In quotation · qty' })])),
         el('tbody', {}, lib.priceList.map(([item, arDesc]) => el('tr', {}, [el('td', { text: item }), el('td', { class: 'ar', text: arDesc }),
-          el('td', {}, pin(m.consumablePrices[item] || '', (v) => (m.consumablePrices[item] = v), item + ' price'))])))]);
+          el('td', {}, pin(m.consumablePrices[item] || '', (v) => (m.consumablePrices[item] = v), item + ' price')), el('td', {}, offerPick(item))])))]);
       box.append(el('div', { class: 'price-block' }, [el('h3', { text: machineName(m) + (isAlt(m) ? '  ·  alternative to ' + machineName(S.machines.find((x) => x.uid === m.altOf)) : '') }), top,
         curToggle('Consumables currency', consCode, (c) => (CCUR = c), 'offer.consCurrency'), el('div', { class: 'tbl' }, cons)]));
     }
@@ -1915,13 +1942,19 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
   function renderTotal() {
     const t = $('total'); if (!t) return; t.textContent = '';
     const ready = S.machines.filter((m) => m.status === 'ready' && m.libId && S.lib[m.libId]);
-    const mains = ready.filter((m) => !isAlt(m)), alts = ready.filter(isAlt);
-    const pm = InfinityOffer.priceMath(mains.map((m) => ({ unit: num(m.unitPrice), qty: num(m.qty) || 1 })), typedIncl());
+    const mains = ready.filter((m) => !isAlt(m)), alts = ready.filter(isAlt), same = curCode() === consCode();
+    const consLines = (m) => { const pl = dealLib(m).priceList || []; return Object.entries(m.consInOffer || {}).filter(([it]) => pl.some((p) => p[0] === it)).map(([it, q]) => ({ unit: num(m.consumablePrices[it]), qty: num(q) || 1 })); };
+    const lines = (list, cons) => list.flatMap((m) => [...(cons === 'only' ? [] : [{ unit: num(m.unitPrice), qty: num(m.qty) || 1 }]), ...(cons ? consLines(m) : [])]);
+    const pm = InfinityOffer.priceMath(lines(mains, same), typedIncl());
     if (pm.grandInc == null) { t.append(el('span', { class: 'note', text: 'Total: add every machine price to see the total and the amount in words.' })); return; }
     const c = curCode(), f2 = (x) => x.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(x) ? 0 : 2, maximumFractionDigits: 2 });
     t.append(el('span', { text: `Excl. VAT ${f2(pm.grandEx)} ${c}  ·  VAT 14% ${f2(pm.vat)} ${c}  ·  Total incl. VAT` }), el('span', { class: 'big', text: f2(pm.grandInc) + ' ' + c }),
       el('span', { class: 'words', text: InfinityOffer.amountWords(pm.grandInc, c) }));
-    for (const a of alts) { const pa = InfinityOffer.priceMath(mains.map((m) => (m.uid === a.altOf ? a : m)).map((m) => ({ unit: num(m.unitPrice), qty: num(m.qty) || 1 })), typedIncl());
+    const ci = mains.reduce((a, m) => a + consLines(m).length, 0);
+    if (ci) { const pc = InfinityOffer.priceMath(lines(mains, 'only'), typedIncl());
+      t.append(el('span', { class: 'note', style: 'display:block', text: same ? `Includes ${ci} consumable line(s) ticked for the quotation.`
+        : pc.grandInc == null ? `Consumables in the quotation (${consCode()}): add their prices to see their total.` : `Consumables in the quotation, own table in ${consCode()}: total incl. VAT ${pc.grandInc.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${consCode()}` })); }
+    for (const a of alts) { const pa = InfinityOffer.priceMath(lines(mains.map((m) => (m.uid === a.altOf ? a : m)), same), typedIncl());
       if (pa.grandInc != null) t.append(el('span', { class: 'note', style: 'display:block', text: `Alternative offer (${machineName(a)} instead of ${machineName(S.machines.find((x) => x.uid === a.altOf))}): total incl. VAT ${pa.grandInc.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${c}` })); }
   }
 
@@ -2134,7 +2167,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       const models = new Set(ready.flatMap((m) => m.items.map((i) => i.model)));
       for (const mo of models) { const dp = await drivePic(mo); if (dp) partImgs[mo] = dp; else if (partsMap[mo]) partImgs[mo] = await img(partsMap[mo]); }
       const ci = companyInfo(CO);
-      const ctx = { company: Object.assign({}, ci.company, { color: ci.color, onColor: ci.onColor }), machines: ready.map((m) => ({ lib: dealLib(m), phys: m.folPhys, items: m.items, picture: m.picture, qty: m.qty, unitPrice: m.unitPrice, consumablePrices: m.consumablePrices,
+      const ctx = { company: Object.assign({}, ci.company, { color: ci.color, onColor: ci.onColor }), machines: ready.map((m) => ({ lib: dealLib(m), phys: m.folPhys, items: m.items, picture: m.picture, qty: m.qty, unitPrice: m.unitPrice, consumablePrices: m.consumablePrices, consInOffer: m.consInOffer || {},
         role: isAlt(m) ? 'alt' : 'main', altOf: isAlt(m) ? ready.findIndex((x) => x.uid === m.altOf) : -1 })),
         images: { header: await img(ci.header), logo: await img(ci.logo), parts: partImgs }, fonts: { kufiR: await asset(A.kufiR), kufiB: await asset(A.kufiB) } };
       for (const k of FIELDS) ctx[k] = $(k).value;
@@ -2150,7 +2183,8 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       if (!S.caps.downloads) throw new Error('Downloads are not available in this view. Open the page in claude.ai.' + (saved ? ' The offer was saved to Drive as ' + name + '.' : ''));
       await S.caps.downloads.save({ filename: name, data: out });
       rememberPayTerm(ctx.payment);
-      { const pm = InfinityOffer.priceMath(ctx.machines.filter((m) => m.role !== 'alt').map((m) => ({ unit: num(m.unitPrice), qty: num(m.qty) || 1 })), ctx.pricesIncludeVat);
+      { const pm = InfinityOffer.priceMath(ctx.machines.filter((m) => m.role !== 'alt').flatMap((m) => [{ unit: num(m.unitPrice), qty: num(m.qty) || 1 },
+          ...(ctx.currency === ctx.consCurrency ? Object.entries(m.consInOffer || {}).filter(([it]) => (m.lib.priceList || []).some((p) => p[0] === it)).map(([it, q]) => ({ unit: num((m.consumablePrices || {})[it]), qty: num(q) || 1 })) : [])]), ctx.pricesIncludeVat);
         logOffer({ by: $('preparedBy').value.trim(), customer: (ctx.customerEn || ctx.customerAr || '').trim(), models: ready.map((m) => S.lib[m.libId].model + ((num(m.qty) || 1) > 1 ? ' x ' + num(m.qty) : '') + (isAlt(m) ? ' (alternative)' : '')).join(' + '),
           total: pm.grandInc != null ? pm.grandInc.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '', currency: ctx.currency, file: name,
           drive: saved ? 'Saved' : (driveErr ? 'Not saved' : 'Skipped'), config: configText(ready), company: ci.company.nameEn || '', deviceId: DEVICE.id, device: DEVICE.info }); }
