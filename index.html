@@ -1,5 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Infinity Offer Builder</title>
+<meta name="claude:search" content="Offer Builder for Konica Minolta printers and presses. A salesperson drops in a Foliant PDF, fills in the client, terms and prices, chooses purchase or installments, and downloads a branded Word quotation in Arabic and English. Also called a quotation maker or proposal generator.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;800&family=Noto+Kufi+Arabic:wght@500;700&display=swap">
@@ -81,6 +82,12 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
 .total { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: baseline; padding: 14px; border-radius: var(--r-md); background: var(--surface-2); }
 .total .big { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .total .words { font-family: var(--kufi); direction: rtl; flex: 1 1 260px; text-align: right; }
+.plan { border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px; margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.plan h3 { margin: 0; font-size: 16px; } .plan [hidden] { display: none; }
+#planBox { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } #planView { min-width: 0; }
+.dp { display: flex; gap: 6px; min-width: 0; } .dp input { flex: 1 1 0; min-width: 0; } .field .dp select { flex: 0 0 auto; width: auto; }
+.plan-sum { display: flex; flex-wrap: wrap; gap: 6px 24px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); font-variant-numeric: tabular-nums; }
+.plan td.num, .plan th.num { text-align: right; } .plan td input[type="date"] { width: auto; min-width: 140px; }
 .gen { display: grid; gap: 14px; }
 .todo { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
 .todo li mark { background: var(--hl); color: var(--ink); padding: 0 4px; border-radius: 3px; }
@@ -128,7 +135,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       <div class="field"><label for="validityDays">Validity (days)</label><input id="validityDays" inputmode="numeric"></div>
       <div class="field"><label for="delivery">مدة التوريد</label><div style="display:flex;gap:6px;min-width:0">
         <input id="delivery" size="4" inputmode="numeric" placeholder="5 or 2-5" style="flex:1 1 0;width:auto;min-width:0">
-        <select id="deliveryUnit" aria-label="Delivery unit" style="flex:0 0 auto;width:auto"><option value="days" selected>Working days</option><option value="weeks">Weeks</option><option value="months">Months</option></select></div></div>
+        <select id="deliveryUnit" aria-label="Delivery unit" style="flex:0 0 auto;width:auto"><option value="days" selected>Working days</option><option value="weeks">Weeks</option><option value="months">Months</option><option value="stock">In stock – بضاعة حاضرة</option></select></div></div>
       <div class="field"><label for="warrantyCopies">الضمان: عدد النسخ (فارغ = سنة فقط)</label><input id="warrantyCopies" class="ar" dir="rtl"></div>
       <div class="field"><label for="responseHours">Response time (hours)</label><input id="responseHours" inputmode="numeric"></div>
       <div class="field"><label for="training">مدة التدريب</label><input id="training" class="ar" dir="rtl"></div>
@@ -136,18 +143,38 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       <div class="field"><label for="mobile">Mobile</label><input id="mobile"></div>
       <div class="field"><label for="repCode">Sales rep code</label><input id="repCode"></div>
       <div class="field"><label for="preparedBy">Prepared by (your name) <span style="color:var(--brand)">*</span></label><input id="preparedBy" autocomplete="name" required aria-required="true"></div>
-      <div class="field wide"><label for="paymentPick">السداد</label><select id="paymentPick" class="ar" dir="rtl" aria-label="Saved payment terms"></select><input id="payment" class="ar" dir="rtl" aria-label="Payment terms text" placeholder="اختر من القائمة أو اكتب شروط سداد جديدة"></div>
+      <div class="field wide"><label for="paymentPick">السداد</label><select id="paymentPick" class="ar" dir="rtl" aria-label="Saved payment terms"></select><input id="payment" class="ar" dir="rtl" aria-label="Payment terms text" placeholder="اختر من القائمة أو اكتب شروط سداد جديدة"><small class="note" id="payNote" hidden>Installments are on (step 3), so this line is written from the installment plan.</small></div>
     </div>
     <p class="note">Phone, mobile, rep code and your name are remembered in this browser for your next offer.</p>
   </section>
 
   <section class="step" aria-labelledby="s3">
     <h2 id="s3"><span class="n">3</span> Prices</h2>
-    <p class="hint">The offer always shows unit prices without VAT, then adds a 14% VAT line and the total with VAT. Leave a price empty to fill it in Word later.</p>
+    <p class="hint">The quotation table shows unit prices without VAT, then a 14% VAT line and the total with VAT. The consumables price list follows your choice below: its header says شامل or غير شامل and the prices appear as you type them. Leave a price empty to fill it in Word later.</p>
     <div class="grid" style="margin:0 0 14px">
-      <div class="field"><label for="vatMode">The prices I type are</label><select id="vatMode"><option value="incl" selected>Including 14% VAT</option><option value="excl">Excluding VAT</option></select></div>
+      <div class="field"><label for="vatMode">Machine prices are</label><select id="vatMode"><option value="incl" selected>Including 14% VAT</option><option value="excl">Excluding VAT</option></select></div>
+      <div class="field"><label for="consVatMode">Consumable prices are</label><select id="consVatMode"><option value="incl" selected>Including 14% VAT</option><option value="excl">Excluding VAT</option></select></div>
     </div>
     <div class="prices" id="prices"><p class="empty">Prices appear here once a machine is added.</p></div>
+    <div class="plan">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px">
+        <h3>How the customer pays</h3>
+        <div class="co-pick" id="planPick" role="group" aria-label="How the customer pays" style="margin-left:0">
+          <button type="button" data-plan="full" aria-pressed="true">Purchase – شراء</button>
+          <button type="button" data-plan="inst" aria-pressed="false">Installments – تقسيط</button>
+        </div>
+      </div>
+      <div id="planBox" hidden>
+        <div class="grid">
+          <div class="field"><label for="planDp">Down payment (0 = none)</label><div class="dp"><input id="planDp" inputmode="decimal" placeholder="e.g. 25"><select id="planDpType" aria-label="Down payment as"><option value="pct" selected>%</option><option value="amt">Amount</option></select></div></div>
+          <div class="field"><label for="planN">Number of installments</label><input id="planN" inputmode="numeric" placeholder="e.g. 12"></div>
+          <div class="field"><label for="planStep">Installment every</label><select id="planStep"><option value="1" selected>Month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">Year</option></select></div>
+          <div class="field"><label for="planFirst">First installment date (optional)</label><input id="planFirst" type="date"></div>
+        </div>
+        <p class="note" style="margin:0">Enter the first date and the rest fill in. Leave it empty and the dates stay blank in the Word table. You can also change any single date below.</p>
+        <div id="planView" aria-live="polite"></div>
+      </div>
+    </div>
   </section>
 
   <section class="step" aria-labelledby="s4">
@@ -250,6 +277,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
   // delivery period: "5" or "2-5" + unit (days / weeks / months) -> Arabic with the right plural
   const D_UNITS = { days: ['يوم عمل واحد', 'يومي عمل', 'أيام عمل', 'يوم عمل'], weeks: ['أسبوع واحد', 'أسبوعين', 'أسابيع', 'أسبوعاً'], months: ['شهر واحد', 'شهرين', 'أشهر', 'شهراً'] };
   function deliveryText(v, unit) {
+    if (unit === 'stock') return 'بضاعة حاضرة';
     const u = D_UNITS[unit] || D_UNITS.days;
     const s = String(v || '').trim().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/^من\s*/, '');
     const r = s.match(/^(\d+)\s*(?:-|–|—|to|إلى)\s*(\d+)$/i);
@@ -263,12 +291,14 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
   const CURRENCIES = { EGP: { code: 'EGP', name: 'جنيه مصري', inWords: 'بالجنيه المصري', sub: 'قرش' }, EUR: { code: 'EUR', name: 'يورو', inWords: 'باليورو', sub: 'سنت' } };
   const r2 = (x) => Math.round(x * 100) / 100;
   const exVat = (p, incl) => (p == null ? null : incl ? r2(p / (1 + VAT_RATE)) : p);
-  // lines: [{unit, qty}] as typed -> unit and line prices without VAT, total without VAT, VAT, total with VAT (null when a price is missing)
+  // lines: [{unit, qty, incl?}] as typed -> unit and line prices without VAT, total without VAT, VAT, total with VAT (null when a price is missing)
+  // machines and consumables can be typed differently, so each line may carry its own "typed including VAT" flag
   function priceMath(lines, incl) {
-    const out = lines.map((l) => { const u = exVat(l.unit, incl); return { unitEx: u, lineEx: u == null ? null : r2(u * l.qty), lineTyped: l.unit == null ? null : l.unit * l.qty }; });
+    const out = lines.map((l) => { const inc = l.incl != null ? !!l.incl : !!incl, u = exVat(l.unit, inc); return { inc, unitEx: u, lineEx: u == null ? null : r2(u * l.qty), lineTyped: l.unit == null ? null : l.unit * l.qty }; });
     if (out.some((o) => o.lineEx == null)) return { lines: out, grandEx: null, vat: null, grandInc: null };
     const grandEx = r2(out.reduce((a, o) => a + o.lineEx, 0));
-    const grandInc = incl ? r2(out.reduce((a, o) => a + o.lineTyped, 0)) : r2(grandEx * (1 + VAT_RATE));
+    const typedInc = out.reduce((a, o) => a + (o.inc ? o.lineTyped : 0), 0), exOnly = out.reduce((a, o) => a + (o.inc ? 0 : o.lineEx), 0);
+    const grandInc = r2(typedInc + exOnly * (1 + VAT_RATE));
     return { lines: out, grandEx, vat: r2(grandInc - grandEx), grandInc };
   }
   // "فقط ... جنيه مصري و50 قرشاً لا غير"
@@ -276,8 +306,38 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     const c = CURRENCIES[cur] || CURRENCIES.EGP, whole = Math.floor(x + 1e-9), cents = Math.round((x - whole) * 100);
     return 'فقط ' + arabicWords(whole) + ' ' + c.name + (cents ? ' و' + cents + ' ' + c.sub : '') + ' لا غير';
   }
+  // ---------- installments: total incl. VAT -> down payment, what is left, equal installments ----------
+  // plan = { dpType: 'pct'|'amt', dp, n, step (months), first: 'yyyy-mm-dd'|'', downDate, over: {i: date} }
+  const PLAN_MAX = 120;
+  const STEP_AR = { 1: ['شهري', 'شهريين', 'شهرية', 'شهرياً'], 3: ['ربع سنوي', 'ربع سنويين', 'ربع سنوية', 'ربع سنوي'], 6: ['نصف سنوي', 'نصف سنويين', 'نصف سنوية', 'نصف سنوي'], 12: ['سنوي', 'سنويين', 'سنوية', 'سنوياً'] };
+  function installmentsText(n, step) { const u = STEP_AR[step] || STEP_AR[1];
+    return n === 1 ? 'قسط ' + u[0] + ' واحد' : n === 2 ? 'قسطين ' + u[1] : n <= 10 ? `${n} أقساط ${u[2]}` : `${n} قسطاً ${u[3]}`; }
+  // the first date + k periods, kept inside the month (31 Jan -> 28 Feb -> 31 Mar)
+  function addMonths(iso, k) { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return '';
+    const t = Number(m[1]) * 12 + Number(m[2]) - 1 + k, y = Math.floor(t / 12), mo = t % 12, last = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+    return `${y}-${String(mo + 1).padStart(2, '0')}-${String(Math.min(Number(m[3]), last)).padStart(2, '0')}`; }
+  function installmentPlan(total, plan, cur) {
+    const p = plan || {}, step = Number(p.step) || 1, over = p.over || {};
+    const n0 = num(p.n), n = n0 != null && Number.isInteger(n0) && n0 >= 1 && n0 <= PLAN_MAX ? n0 : null;
+    const v = num(p.dp), pct = p.dpType !== 'amt';
+    let err = null;
+    if (n0 != null && n == null) err = `Number of installments must be a whole number from 1 to ${PLAN_MAX}.`;
+    if (v != null && (v < 0 || (pct && v >= 100) || (!pct && total != null && v >= total))) err = pct ? 'The down payment must be from 0% to less than 100%.' : 'The down payment must be less than the total.';
+    const bad = v == null || v < 0 || (pct ? v >= 100 : total != null && v >= total);
+    const down = bad ? null : pct ? (total == null ? null : r2(total * v / 100)) : v;
+    const rest = total == null || down == null ? null : r2(total - down);
+    // whole pounds (cents for euro); the last installment takes the few pounds left by rounding
+    const unit = cur === 'EUR' ? 100 : 1, each = rest == null || n == null ? null : Math.floor(rest / n * unit + 1e-6) / unit;
+    const rows = []; let bal = rest;
+    for (let i = 0; i < (n || 0); i++) { const amt = each == null ? null : i === n - 1 ? r2(rest - each * (n - 1)) : each;
+      bal = amt == null ? null : r2(bal - amt); rows.push({ i, amt, bal, date: over[i] != null ? over[i] : addMonths(p.first, i * step) }); }
+    return { total, down, rest, n, each, rows, step, pct: pct && !bad ? v : null, noDown: !bad && v === 0, downDate: p.downDate || '', err };
+  }
   const fmt = (n) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
-  const num = (v) => { const x = Number(String(v ?? '').replace(/[, ]/g, '')); return isFinite(x) && String(v ?? '').trim() !== '' ? x : null; };
+  const num = (v) => { let s = String(v ?? '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g, '.').replace(/[٬،]/g, ',')
+      .replace(/\s/g, '').replace(/(EGP|EUR|LE|€|جنيه|ج\.?م\.?|يورو|%)$/i, '');
+    if (/,(?!\d{3}(\D|$))/.test(s)) return null;   // a comma that is not a thousands separator: ask, don't guess
+    s = s.replace(/,/g, ''); const x = Number(s); return s !== '' && isFinite(x) && x >= 0 ? x : null; };
 
   // ---------- assemble one machine from library + Foliant items ----------
   // add-on units sit right after the unit they fit into (configuration, technical details, financial list):
@@ -542,17 +602,18 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
 
     // ---------- cover + letter ----------
     const cover = [
-      // the whole cover (down to the Phone / Mobile row) must stay on page 1: header picture capped at 75 mm high
-      P([imgFit(header, 170, 75)], { align: AlignmentType.CENTER, after: 0 }),
+      // the whole cover (down to the Phone / Mobile row) must stay on page 1: the header picture is 75 mm high at most
+      // and gives up room for every extra machine and for a long customer name
+      P([imgFit(header, 170, Math.max(22, 75 - 13.5 * (M.length - 1) - 4.5 * Math.max(0, Math.ceil(String(customerEN).length / 20) - 1)))], { align: AlignmentType.CENTER, after: 0 }),
       gap(6),
       label('Technical & Financial Offer  |  العرض الفني والمالي'),
       EN(SHORT ? 'Office Printing Solutions' : 'Digital Production Printing Solutions', { size: 44, bold: true, after: 40 }),
       AR([ar(SHORT ? 'حلول الطباعة المكتبية' : 'حلول الطباعة الرقمية الإنتاجية', { size: 30, bold: true, color: INK_SOFT, head: true })], { after: 160 }),
-      ...M.flatMap((m) => [P([t((m.brand || 'Konica Minolta') + ' ' + m.model, { size: 28, bold: true, color: RED })], { after: 20 }), EN(m.tagline, { size: 20, color: MUTED, after: 100 })]),
+      ...M.flatMap((m) => [P([t((m.brand || 'Konica Minolta') + ' ' + m.model, { size: 28, bold: true, color: RED })], { after: 20 }), ...(M.length > 4 ? [] : [EN(m.tagline, { size: 20, color: MUTED, after: 100 })])]),
     ];
     const oiW = [2300, 2519, 2300, 2519];
     const offerInfo = table(oiW, [
-      row(oiW, [{ v: 'Offer Date / تاريخ العرض', bold: true }, ctx.date, { v: 'Deal Type / نوع العملية', bold: true }, 'Direct Order / أمر بيع مباشر'], true),
+      row(oiW, [{ v: 'Offer Date / تاريخ العرض', bold: true }, String(ctx.date || '').trim() || '—', { v: 'Deal Type / نوع العملية', bold: true }, 'Direct Order / أمر بيع مباشر'], true),
       new TableRow({ children: [cell('Validity / مدة الصلاحية', oiW[0], { bold: true }),
         cell(P([enRun(ctx.validityDays, '[15]'), t(' days from offer date')], { after: 0 }), oiW[1]),
         cell('End User / اسم العميل', oiW[2], { bold: true }), cell(customerEN, oiW[3])] }),
@@ -641,13 +702,13 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
           m.physTotal ? row(dW, [{ v: 'Total configuration', bold: true },
             { v: `${fmt(m.physTotal.width)} x ${fmt(m.physTotal.depth)} x ${fmt(m.physTotal.height)}`, bold: true },
             { v: fmt(m.physTotal.weight), bold: true, align: AlignmentType.CENTER },
-            `Max. ${fmt(m.physTotal.powerMax)} W  ·  main body on 32 A mains + ${m.physTotal.auxLines} x 16 A line${m.physTotal.auxLines === 1 ? '' : 's'}`], true) : row(dW, [{ v: 'Total configuration', bold: true }, { v: `Width ≈ ${fmt(width)}`, bold: true }, { v: `≈ ${fmt(weight)}`, bold: true, align: AlignmentType.CENTER },
+            `Max. ${fmt(m.physTotal.powerMax)} W${m.physTotal.auxLines ? `  ·  main body on 32 A mains + ${m.physTotal.auxLines} x 16 A line${m.physTotal.auxLines === 1 ? '' : 's'}` : ''}`], true) : row(dW, [{ v: 'Total configuration', bold: true }, { v: `Width ≈ ${fmt(width)}`, bold: true }, { v: `≈ ${fmt(weight)}`, bold: true, align: AlignmentType.CENTER },
             'Sum of modules; final layout per site survey'], true),
         ]),
         gap(6),
-        H3(`${n}.3`, 'Technical Details', 'تفاصيل العرض الفني'),
+        ...(m.details.length ? [H3(`${n}.3`, 'Technical Details', 'تفاصيل العرض الفني')] : []),
         ...m.details.flatMap((d) => [specTable(d), gap(8)]),
-        H3(`${n}.4`, 'Consumables', 'خامات ومستلزمات التشغيل الاستهلاكية'),
+        ...(!m.consumables.length ? [] : [H3(`${n}.${m.details.length ? 4 : 3}`, 'Consumables', 'خامات ومستلزمات التشغيل الاستهلاكية'),
         table(conW, [
           hdr(conW, [['Type', false, AlignmentType.CENTER], ['PN'], ['Item'], ['Description - English'], ['الوصف بالعربية', true], ['Yield', false, AlignmentType.RIGHT]]),
           ...m.consumables.map((r, j) => row(conW, [{ v: r[0], align: AlignmentType.CENTER, bold: true, color: r[0] === 'CRU' ? INK : MUTED },
@@ -658,7 +719,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
           new TableRow({ children: [cell('CRUs: Customer Replacement Units', 4819, { fill: SURF2 }), cell('أصناف استهلاكية يتم تغييرها بواسطة العميل', 4819, { rtl: true, fill: SURF2 })] }),
           new TableRow({ children: [cell('ERUs: Engineer Replacement Units', 4819), cell('أصناف استهلاكية يتم تغييرها بواسطة مهندس الصيانة', 4819, { rtl: true })] }),
           new TableRow({ children: [cell(m.yieldNote[0], 4819, { fill: SURF2, size: 16 }), cell(m.yieldNote[1], 4819, { rtl: true, fill: SURF2, size: 16 })] }),
-        ]),
+        ])]),
       ];
     }
     const technical = [...sectionPage('1', 'Technical Offer', 'العرض الفني'), ...summary, ...M.flatMap(machineBlock), gap(6),
@@ -666,16 +727,16 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
 
     // ---------- 2. strengths ----------
     const strengthSection = [...sectionPage('2', 'Offer Strengths', 'نقاط القوة بالعرض المقدم'),
-      ...M.flatMap((m, i) => [...(MULTI ? [H2(`2.${i + 1}`, `${m.brand || 'Konica Minolta'} ${m.model}`, `الماكينة ${ORD_AR[i]}`)] : []),
+      ...M.filter((m) => m.strengths.length).flatMap((m, k) => [...(MULTI ? [H2(`2.${k + 1}`, `${m.brand || 'Konica Minolta'} ${m.model}`, `الماكينة ${ORD_AR[M.indexOf(m)]}`)] : []),
         ...m.strengths.flatMap((s) => [bulletEN([t(s.enB, { bold: true }), t(s.enT)]), AR([ar(s.arB, { bold: true, color: RED }), ar(s.arT)], { after: 160, numbering: { reference: 'ba', level: 0 } })])])];
 
     // ---------- 3. financial ----------
     const finW = [700, 1300, 3138, 900, 1800, 1800];
-    const CUR = CURRENCIES[ctx.currency] || CURRENCIES.EGP, INCL = !!ctx.pricesIncludeVat;
+    const CUR = CURRENCIES[ctx.currency] || CURRENCIES.EGP, INCL = !!ctx.pricesIncludeVat, INCL2 = ctx.consPricesIncludeVat != null ? !!ctx.consPricesIncludeVat : INCL;
     const CUR2 = CURRENCIES[ctx.consCurrency] || CUR;   // consumables can be priced in another currency than the machines
     const SAME = CUR.code === CUR2.code;   // consumables join the machines' table only when both are in one currency
     const rowsOf = (list, cons) => list.flatMap((m) => [...(cons === 'only' ? [] : [{ m }]), ...(cons ? m.offerCons.map((c, k) => ({ m, c, k })) : [])]);
-    const pmOf = (rows) => priceMath(rows.map((r) => (r.c ? { unit: r.c.unit, qty: r.c.qty } : { unit: r.m.unitPrice, qty: r.m.qty })), INCL);
+    const pmOf = (rows) => priceMath(rows.map((r) => (r.c ? { unit: r.c.unit, qty: r.c.qty, incl: INCL2 } : { unit: r.m.unitPrice, qty: r.m.qty })), INCL);
     const PM = pmOf(rowsOf(MAIN, SAME));
     const money = (x) => (x == null ? '[ ]' : Number.isInteger(x) ? fmt(x) : x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     const sumRow = (label, value, strong) => new TableRow({ cantSplit: true, children: [
@@ -710,10 +771,39 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
         new TableRow({ children: [cell(AR([pm.grandInc != null ? ar(amountWords(pm.grandInc, cur.code), { bold: true }) : arph('[المبلغ بالحروف]', { bold: true })],
           { after: 0, align: AlignmentType.CENTER }), W, { span: 6 })] }),
       ], { rtl: true });
+    // ---------- installments (optional): the full price stays above, then down payment, what is left and the schedule ----------
+    const PLAN = ctx.installments || null;
+    const planOf = (pm) => installmentPlan(pm.grandInc, PLAN, CUR.code);
+    const BASE = PLAN ? planOf(PM) : null;
+    const dmy = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+    const moneyRun = (x, o = {}) => (x == null ? arph('[المبلغ]', o) : ar(`${money(x)} ${CUR.name}`, o));
+    const countRun = (q) => (q.n ? ar(installmentsText(q.n, q.step), { bold: true }) : arph('[عدد الأقساط]'));
+    const planBlock = (pm) => { if (!PLAN) return [];
+      const q = planOf(pm), C5 = AlignmentType.CENTER, sw = [2100, 1938, 2000, 1500, 2100], pw = [700, 3138, 2000, 1900, 1900];
+      const c = (v, w, o = {}) => cell(v, w, { align: C5, ...o });
+      const line = (no, name, date, amt, bal, o = {}) => new TableRow({ cantSplit: true, children: [c(no, pw[0], o), cell(name, pw[1], { rtl: true, bold: true, ...o }), c(date, pw[2], o), c(money(amt), pw[3], { bold: true, ...o }), c(money(bal), pw[4], o)] });
+      return [gap(8), arLabel('نظام السداد بالتقسيط'),
+        AR([ar('يتم سداد إجمالي السعر شامل ضريبة القيمة المضافة وقدره '), moneyRun(q.total, { bold: true }), ar(' بالتقسيط'),
+          ...(q.noDown ? [ar(' بدون دفعة مقدمة، على ')] : [ar('، بدفعة مقدمة قدرها '), moneyRun(q.down, { bold: true }), ar('، ويتبقى مبلغ '), moneyRun(q.rest, { bold: true }), ar(' يتم سداده على ')]),
+          countRun(q), ar(' كالتالي:')], { after: 100, keepNext: true }),
+        table(sw, [hdr(sw, [['الإجمالي شامل الضريبة', true, C5], [q.pct ? `الدفعة المقدمة ${fmt(q.pct)}%` : 'الدفعة المقدمة', true, C5], ['المتبقي للتقسيط', true, C5], ['عدد الأقساط', true, C5], ['قيمة القسط', true, C5]]),
+          new TableRow({ cantSplit: true, children: [money(q.total), money(q.down), money(q.rest), q.n ? String(q.n) : '[ ]', money(q.each)].map((v, i) => c(v, sw[i], { bold: true })) })], { rtl: true }),
+        ...(q.n ? [gap(6), table(pw, [
+          hdr(pw, [['م', true, C5], ['البيان', true], ['تاريخ الاستحقاق', true, C5], [`المبلغ ${CUR.inWords}`, true, C5], ['المتبقي بعد السداد', true, C5]]),
+          ...(q.noDown ? [] : [line('', 'الدفعة المقدمة', dmy(q.downDate), q.down, q.rest, { fill: SURF2 })]),
+          ...q.rows.map((r) => line(String(r.i + 1), q.n === 1 ? 'القسط' : `القسط رقم ${r.i + 1}`, dmy(r.date), r.amt, r.bal, { fill: r.i % 2 ? SURF2 : undefined })),
+          new TableRow({ cantSplit: true, children: [cell('الإجمالي', pw[0] + pw[1] + pw[2], { span: 3, rtl: true, bold: true, fill: INK_SOFT, color: WHITE }), c(money(q.total), pw[3], { bold: true, fill: SURF2 }), c('', pw[4], { fill: SURF2 })] }),
+        ], { rtl: true })] : [])]; };
+    const consApart = !SAME && MAIN.some((m) => m.offerCons.length);   // consumables in another currency are not part of the plan
+    const payTerm = !PLAN ? [arRun(ctx.payment, '[طريقة السداد]')]
+      : [...(ALTS.length ? [ar(BASE.noDown ? 'بالتقسيط بدون دفعة مقدمة على ' : 'بالتقسيط: دفعة مقدمة مع أمر التوريد، والمبلغ المتبقي على '), countRun(BASE), ar(' طبقاً لجدول الأقساط الموضح مع كل عرض.')]
+        : [...(BASE.noDown ? [ar('بالتقسيط بدون دفعة مقدمة على ')] : [ar('بالتقسيط: دفعة مقدمة ' + (BASE.pct ? `${fmt(BASE.pct)}% ` : '') + 'بقيمة '), moneyRun(BASE.down), ar(' مع أمر التوريد، والمبلغ المتبقي '), moneyRun(BASE.rest), ar(' على ')]),
+          countRun(BASE), ar(' طبقاً لجدول الأقساط الموضح أعلاه.')]),
+        ...(consApart ? [ar(' جدول الأقساط خاص بالماكينات ولا يشمل خامات التشغيل المدرجة بالعرض.')] : [])];
     const financial = [...(SHORT ? [H2('2', 'Financial Offer', 'العرض المالي', true)] : sectionPage(N_FIN, 'Financial Offer', 'العرض المالي', 'Arabic  |  عربي')),
       AR('تتشرف ' + CO + ' – قطاع حلول الطباعة الرقمية – بأن تتقدم لجهتكم الموقرة بالعرض المالي التالي:', { after: 140 }),
       ...(ALTS.length ? [arLabel('العرض المالي الأساسي')] : []),
-      finTable(rowsOf(MAIN, SAME), PM, null),
+      finTable(rowsOf(MAIN, SAME), PM, null), ...planBlock(PM),
       // consumables priced in another currency: their own table and total, after the machines
       ...(!SAME && MAIN.some((m) => m.offerCons.length) ? [gap(10), arLabel('خامات التشغيل المدرجة بالعرض'),
         finTable(rowsOf(MAIN, 'only'), pmOf(rowsOf(MAIN, 'only')), null, CUR2)] : []),
@@ -721,18 +811,19 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
         const consOwn = !SAME && (a.offerCons.length || a.altOfM.offerCons.length) && list.some((m) => m.offerCons.length);
         return [gap(10), arLabel(ALTS.length > 1 ? `العرض المالي البديل (${j + 1})` : 'العرض المالي البديل'),
           AR(`في حالة اختيار ${fullName(a)} (البند ${a.no}) بديلاً عن ${fullName(a.altOfM)} (البند ${a.altOfM.no}) يكون العرض المالي كالتالي:`, { after: 100 }),
-          finTable(rows, pmOf(rows), a),
+          finTable(rows, pmOf(rows), a), ...planBlock(pmOf(rows)),
           ...(consOwn ? [gap(6), finTable(rowsOf(list, 'only'), pmOf(rowsOf(list, 'only')), a, CUR2)] : [])]; }),
       gap(10), arLabel('بنود التعاقد'),
       (() => { const w = [2000, 7638], D0 = ctx;
         const terms = [
-          ['الأسعار', [ar('أسعار الوحدات الموضحة أعلاه غير شاملة ضريبة القيمة المضافة 14%، والإجمالي شامل الضريبة موضح بالجدول.')]],
+          ['الأسعار', [ar('أسعار الوحدات الموضحة أعلاه غير شاملة ضريبة القيمة المضافة 14%، والإجمالي شامل الضريبة موضح بالجدول.'),
+            ...(M.some((m) => m.priceList.length) ? [ar(` وأسعار خامات التشغيل بقائمة الأسعار أدناه ${INCL2 ? 'شاملة' : 'غير شاملة'} ضريبة القيمة المضافة 14%.`)] : [])]],
           ['العملة', [ar(CUR.code !== CUR2.code ? `أسعار ${MULTI ? 'الماكينات' : 'الماكينة'} ${CUR.inWords} وأسعار خامات التشغيل ${CUR2.inWords}. ما هو مسعر باليورو يتم سداده باليورو أو ما يعادله بالجنيه المصري وفقاً لسعر الصرف المعلن من البنك المركزي المصري يوم السداد.`
             : CUR.code === 'EUR' ? 'الأسعار باليورو، ويتم السداد باليورو أو ما يعادله بالجنيه المصري وفقاً لسعر الصرف المعلن من البنك المركزي المصري يوم السداد.'
             : 'الدفع بالجنيه المصري، وفقاً لقيم العملات المعلنة من البنك المركزي المصري، ما لم يتم تطبيق قواعد جديدة بالاقتصاد المصري من شأنها التأثير على حركة الاستيراد أو قيمة الجنيه المصري مقابل العملات الأجنبية.')]],
-          ['السداد', [arRun(D0.payment, '[طريقة السداد]')]],
-          ['مدة التوريد', [ar('بضاعة حاضرة: '), deliveryText(D0.delivery, D0.deliveryUnit) ? ar(deliveryText(D0.delivery, D0.deliveryUnit)) : arph('[مدة التوريد]'),
-            ar(' من تاريخ استلام أمر التوريد وسداد الدفعة المقدمة.')]],
+          ['السداد', payTerm],
+          ['مدة التوريد', D0.deliveryUnit === 'stock' ? [ar('بضاعة حاضرة.')] : [deliveryText(D0.delivery, D0.deliveryUnit) ? ar(deliveryText(D0.delivery, D0.deliveryUnit)) : arph('[مدة التوريد]'),
+            ar((PLAN ? BASE && BASE.noDown : !/مقدم/.test(String(ctx.payment || ''))) ? ' من تاريخ استلام أمر التوريد.' : ' من تاريخ استلام أمر التوريد وسداد الدفعة المقدمة.')]],
           ['موقع التسليم', [ar('مقر العميل.')]],
           ['التركيب والتدريب', [ar('الأسعار شاملة التركيب والتدريب داخل مقر العميل.')]],
           ['الضمان', SHORT ? [ar(`عام ميلادي كامل${MULTI ? ' لكل ماكينة' : ''} من تاريخ التوريد والتركيب ضد عيوب الصناعة، شامل الصيانة وقطع الغيار وغير شامل خامات التشغيل والورق.`)]
@@ -743,13 +834,13 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
         return table(w, terms.map(([k, v], i) => new TableRow({ cantSplit: true, children: [cell(k, w[0], { rtl: true, bold: true, fill: i % 2 ? undefined : SURF2 }),
           cell(AR(v, { after: 0 }), w[1], { fill: i % 2 ? undefined : SURF2 })] })), { rtl: true }); })(),
       gap(10),
-      ...M.flatMap((m) => { const w = [2700, 4138, 2800];
+      ...M.filter((m) => m.priceList.length).flatMap((m) => { const w = [2700, 4138, 2800];
         return [arLabel(MULTI ? `أسعار خامات التشغيل – ${m.model}` : 'أسعار خامات التشغيل'),
-          table(w, [hdr(w, [['الصنف', true], ['الوصف', true], [`سعر الوحدة ${CUR2.inWords} (غير شامل الضريبة)`, true, AlignmentType.CENTER]]),
+          table(w, [hdr(w, [['الصنف', true], ['الوصف', true], [`سعر الوحدة ${CUR2.inWords} (${INCL2 ? 'شامل' : 'غير شامل'} الضريبة)`, true, AlignmentType.CENTER]]),
             ...m.priceList.map((r, i) => new TableRow({ cantSplit: true, children: [
               cell(EN(r[0], { bold: true, size: 18, after: 0, align: AlignmentType.RIGHT }), w[0], { fill: i % 2 ? SURF2 : undefined }),
               cell(r[1], w[1], { rtl: true, fill: i % 2 ? SURF2 : undefined }),
-              cell(money(exVat(num(m.consumablePrices[r[0]]), INCL)), w[2], { align: AlignmentType.CENTER, fill: i % 2 ? SURF2 : undefined })] }))], { rtl: true }), gap(8)]; })];
+              cell(money(num(m.consumablePrices[r[0]])), w[2], { align: AlignmentType.CENTER, fill: i % 2 ? SURF2 : undefined })] }))], { rtl: true }), gap(8)]; })];
 
     // ---------- 4. after-sales ----------
     const asP = (head, body) => AR([ar(head, { bold: true, color: RED }), ...body], { after: 120, line: 290 });
@@ -798,13 +889,13 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
           hdr(cfgW, [['PN'], ['Model'], ['Q', false, AlignmentType.CENTER], ['Description in English'], ['الوصف باللغة العربية', true]]),
           ...m.config.map((r, j) => row(cfgW, [{ v: r.pn, bold: true }, { v: r.model, bold: true }, { v: String(r.qty), align: AlignmentType.CENTER }, r.en, { v: r.ar, rtl: true }], j % 2 === 1)),
         ]),
-        gap(8),
+        ...(!m.consumables.length ? [] : [gap(8),
         label('Consumables  |  خامات التشغيل'),
         table(conW, [
           hdr(conW, [['Type', false, AlignmentType.CENTER], ['PN'], ['Item'], ['Description - English'], ['الوصف بالعربية', true], ['Yield', false, AlignmentType.RIGHT]]),
           ...m.consumables.map((r, j) => row(conW, [{ v: r[0], align: AlignmentType.CENTER, bold: true }, { v: r[1], bold: true }, r[2], r[3], { v: r[4], rtl: true }, { v: r[5], align: AlignmentType.RIGHT }], j % 2 === 1)),
         ]),
-        ...(m.yieldNote && m.yieldNote[0] ? [gap(4), table([4819, 4819], [new TableRow({ children: [cell(m.yieldNote[0], 4819, { fill: SURF2, size: 16 }), cell(m.yieldNote[1] || '', 4819, { rtl: true, fill: SURF2, size: 16 })] })])] : []),
+        ...(m.yieldNote && m.yieldNote[0] ? [gap(4), table([4819, 4819], [new TableRow({ children: [cell(m.yieldNote[0], 4819, { fill: SURF2, size: 16 }), cell(m.yieldNote[1] || '', 4819, { rtl: true, fill: SURF2, size: 16 })] })])] : [])]),
       ];
     }
     const shortTechnical = [H2('1', 'Technical Offer', 'العرض الفني', true), ...M.flatMap(shortBlock)];
@@ -878,7 +969,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     return zip;
   }
 
-  root.InfinityOffer = { attachOrder, buildOffer, finishDocx, arabicWords, assembleMachine, deliveryText, priceMath, amountWords, CURRENCIES };
+  root.InfinityOffer = { attachOrder, buildOffer, finishDocx, arabicWords, assembleMachine, deliveryText, priceMath, amountWords, CURRENCIES, installmentPlan };
   if (typeof module !== 'undefined') module.exports = root.InfinityOffer;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -893,10 +984,16 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   const norm = (s) => String(s || '').toLowerCase().replace(/accuriopress|accurioprint|\s|-/g, '');
   const fmt = (n) => Number(n).toLocaleString('en-US');
-  const num = (v) => { const s = String(v ?? '').replace(/[, ]/g, ''); const x = Number(s); return s !== '' && isFinite(x) ? x : null; };
+  const num = (v) => { let s = String(v ?? '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g, '.').replace(/[٬،]/g, ',')
+      .replace(/\s/g, '').replace(/(EGP|EUR|LE|€|جنيه|ج\.?م\.?|يورو|%)$/i, '');
+    if (/,(?!\d{3}(\D|$))/.test(s)) return null;   // a comma that is not a thousands separator: ask, don't guess
+    s = s.replace(/,/g, ''); const x = Number(s); return s !== '' && isFinite(x) && x >= 0 ? x : null; };
   const pngInfo = (u8) => ({ w: (u8[16] << 24 | u8[17] << 16 | u8[18] << 8 | u8[19]) >>> 0, h: (u8[20] << 24 | u8[21] << 16 | u8[22] << 8 | u8[23]) >>> 0 });
 
   const S = { lib: {}, settings: null, assets: null, machines: [], uid: 0, caps: {} };
+  // "In stock" needs no number: lock the field (the number stays, and comes back with a period unit)
+  function syncDelivery() { const st = $('deliveryUnit').value === 'stock', i = $('delivery'); i.disabled = st; i.style.opacity = st ? '.45' : ''; }
+  $('deliveryUnit').addEventListener('change', syncDelivery);
   const FIELDS = ['customerEn', 'customerAr', 'ref', 'date', 'validityDays', 'payment', 'delivery', 'deliveryUnit', 'warrantyCopies', 'responseHours', 'training', 'tel', 'mobile', 'repCode', 'preparedBy'];
   const STICKY = ['tel', 'mobile', 'repCode', 'preparedBy'];
 
@@ -913,7 +1010,9 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     const st = S.settings || {}, d = st.defaults || {}, A = S.assets || {};
     if (co === 'focus') { const f = (st.companies && st.companies.focus) || {};
       return { key: 'focus', company: f, color: f.color || '96C941', onColor: f.onColor || '253D4C', header: A.focusHeader, logo: A.focusLogo, tel: f.tel || '', mobile: f.mobile || '', repCode: f.repCode || '' }; }
-    return { key: 'infinity', company: st.company || {}, color: 'DC2229', onColor: 'FFFFFF', header: A.header, logo: A.logo, tel: d.tel, mobile: d.mobile, repCode: d.repCode };
+    return { key: 'infinity', company: st.company || {}, color: 'DC2229', onColor: 'FFFFFF', header: A.header, logo: A.logo, tel: d.tel,
+      // Ahmed's own mobile and rep code are the default on his page only; a salesman types his, once per browser
+      mobile: S.isOwner ? d.mobile : '', repCode: S.isOwner ? d.repCode : '' };
   }
   function applyCompany(switching) {
     const ci = companyInfo(CO);
@@ -964,6 +1063,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     if (!$('payment').value) $('payment').value = PAY_DEFAULT;
     renderPayTerms();
     if (d.deliveryUnit && $('deliveryUnit').querySelector(`option[value="${d.deliveryUnit}"]`)) $('deliveryUnit').value = d.deliveryUnit;
+    syncDelivery();
     S.machines.forEach(matchLibrary); renderAll(); S.machines.forEach(autoBuild);
     loadSheet(); loadMaster().then(() => { renderAll(); return loadParts(); });
   })();
@@ -972,7 +1072,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     const names = Object.values(S.lib).map((m) => m.model).sort();
     lib.append(el('span', { text: names.length ? 'Machines in library:' : 'The library is empty. Add a Foliant and the machine is built from its product guide in Drive.' }));
     names.forEach((n) => lib.append(el('span', { class: 'chip neutral', text: n })));
-    lib.append(el('a', { href: 'https://docs.google.com/spreadsheets/d/' + PARTS_SHEET() + '/edit', target: '_blank', rel: 'noopener', text: 'Parts Library sheet' }));
+    if (!window.WEB_APP) lib.append(el('a', { href: 'https://docs.google.com/spreadsheets/d/' + PARTS_SHEET() + '/edit', target: '_blank', rel: 'noopener', text: 'Parts Library sheet' }));
     renderNoFoliant();
   }
   // ---------- machines offered without a Foliant (OKI alternatives, ...): one button each, options picked on the card ----------
@@ -1011,6 +1111,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       let items = file.type === 'application/pdf' ? await formItems(file).catch(() => []) : [];
       if (!items.length && file.type === 'application/pdf') items = await textItems(file);
       m.source = 'text';
+      if (!items.length && file.type === 'application/pdf' && await blankFoliant(file).catch(() => false)) throw new Error('This Foliant is empty: no machine is configured in it. Open it, choose the machine and its options until the Order Information list appears, save the PDF and add it again.');
       if (!items.length) { items = await readWithClaude(canvas); m.source = 'claude'; }
       m.items = oneMainBody(items);
       if (file.type === 'application/pdf' && items.length) m.folCons = await foliantConsumables(file, items).catch(() => null);
@@ -1037,6 +1138,10 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
 
   // Foliant exports keep the Order Information table in a PDF form field ("InfoBoard"), not as page text:
   // read it straight from the field — exact codes, no Claude call.
+  async function blankFoliant(file) {
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    return (await (await pdf.getPage(1)).getAnnotations()).some((a) => a.fieldName === 'InfoBoard' && !String(a.fieldValue || '').trim());
+  }
   async function formItems(file) {
     const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
     for (let p = 1; p <= Math.min(pdf.numPages, 3); p++) {
@@ -1163,9 +1268,18 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
   const realPart = (lib, model) => { if (fixedPart(model)) return sharedPart(model);
     const p = lib && lib.parts && lib.parts[model];
     return p && !/^\[/.test(String(p.en || '')) ? p : sharedPart(model); };
+  // what the person sees is what downloads: lines removed on the page (m.consHide) and edits not yet saved to the library both count for this offer
+  const consKey = (item, pn) => ckey(item) || 'PN:' + String(pn || '');
+  function hideCons(m, item, pn) { (m.consHide || (m.consHide = {}))[consKey(item, pn)] = item || pn || '?'; renderAll(); }
   function dealLib(m) {
-    const lib0 = m.libId && S.lib[m.libId];
+    const lib = dealLibAll(m); if (!lib) return lib;
+    const hide = m.consHide || {}, keep = (it, pn) => hide[consKey(it, pn)] == null;
+    return Object.assign({}, lib, { consumables: (lib.consumables || []).filter((c) => (c[1] || c[2]) && keep(c[2], c[1])), priceList: (lib.priceList || []).filter((p) => keep(p[0])) });
+  }
+  function dealLibAll(m) {
+    let lib0 = m.libId && S.lib[m.libId];
     if (!lib0) return lib0;
+    if (m.cons && m.cons.dirty && m.cons.libId === m.libId) lib0 = Object.assign({}, lib0, { consumables: m.cons.rows.filter((r) => r[2] || (r[1] && !isPh(r[1]))) });
     const parts = Object.assign({}, lib0.parts);
     for (const it of m.items || []) if (it.model) { const rp = realPart(lib0, it.model); if (rp) parts[it.model] = rp; }
     const lib = Object.assign({}, lib0, { parts });
@@ -1285,6 +1399,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     return out;
   }
   async function readWithClaude(canvas) {
+    if (window.WEB_APP) throw new Error('This file is a picture or a scan, so its order list cannot be read. Add the original PDF saved from Foliant.');
     if (!S.caps.sample) throw new Error('This Foliant page is a picture, and reading pictures needs Claude access on this page. Allow it in the page permissions and add the file again.');
     const crop = document.createElement('canvas'), y0 = Math.round(canvas.height * 0.36);
     crop.width = canvas.width; crop.height = canvas.height - y0;
@@ -1310,7 +1425,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     const g = c.getContext('2d'); g.drawImage(canvas, x0, y0, w, h, 0, 0, w, h);
     g.fillStyle = '#fff'; g.fillRect(Math.round(w * 0.86), 0, w, Math.round(H * 0.05));   // Foliant's "next" arrow
     const im = g.getImageData(0, 0, w, h), d = im.data, seen = new Uint8Array(w * h), q = new Int32Array(w * h);
-    const bg = [d[(5 * w + w - 6) * 4], d[(5 * w + w - 6) * 4 + 1], d[(5 * w + w - 6) * 4 + 2]];
+    const bi = (Math.round(H * 0.06) * w + Math.round(w * 0.03)) * 4, bg = [d[bi], d[bi + 1], d[bi + 2]];
     const near = (i) => { const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2];
       return (Math.abs(r - bg[0]) + Math.abs(gg - bg[1]) + Math.abs(b - bg[2]) < 36) || (r > 238 && gg > 238 && b > 238); };
     let qh = 0, qt = 0;
@@ -1687,9 +1802,9 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       }
       const addM = Object.values(S.lib).filter((l) => l.model && !machines.has(l.model)).map((l) => [l.model, (l.mainBody && l.mainBody.pn) || '', l.short || '', l.tagline || '',
         (l.mainBody && l.mainBody.en) || '', (l.mainBody && l.mainBody.ar) || '', Object.keys(l.parts || {}).join(', '), (l.source && l.source.file) || '', l.needsReview ? 'Not yet' : 'Yes']);
-      if (addP.length) await partsCall('append_values', { range: 'Parts!A1', values: addP });
-      if (addS.length) await partsCall('append_values', { range: "'Part specs'!A1", values: addS });
-      if (addM.length) await partsCall('append_values', { range: 'Machines!A1', values: addM });
+      if (S.isOwner && addP.length) await partsCall('append_values', { range: 'Parts!A1', values: addP });
+      if (S.isOwner && addS.length) await partsCall('append_values', { range: "'Part specs'!A1", values: addS });
+      if (S.isOwner && addM.length) await partsCall('append_values', { range: 'Machines!A1', values: addM });
       S.partsSheet = { err: null };
     } catch (e) { S.partsSheet = { err: (e && e.message) || String(e) }; }
     renderAll();
@@ -1776,12 +1891,15 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     const edit = (j, k, cls) => { const v = c.rows[j][k] || '';
       const i = el('input', { value: v, class: (cls || '') + (isPh(v) && k !== 5 ? ' ph' : ''), 'aria-label': ['Type', 'PN', 'Item', 'Description', 'Arabic', 'Yield'][k] });
       i.addEventListener('change', () => { c.rows[j][k] = i.value.trim(); c.dirty = true; renderAll(); }); return i; };
-    const rows = c.rows.map((r, j) => el('tr', c.isNew[j] ? { class: 'new' } : {}, [
+    const hide = m.consHide || {}, gone = Object.entries(hide), shown = (r) => c.isNew[c.rows.indexOf(r)] || hide[consKey(r[2], r[1])] == null;
+    const rows = c.rows.map((r, j) => !shown(r) ? null : el('tr', c.isNew[j] ? { class: 'new' } : {}, [
       el('td', {}, (() => { const s = el('select', { 'aria-label': 'Type' }, ['CRU', 'ERU'].map((t) => el('option', { value: t, text: t, ...(r[0] === t ? { selected: '' } : {}) })));
         s.addEventListener('change', () => { r[0] = s.value; c.dirty = true; renderAll(); }); return s; })()),
       el('td', {}, edit(j, 1, 'code')), el('td', {}, edit(j, 2)), el('td', {}, edit(j, 3)), el('td', {}, edit(j, 4, 'ar')), el('td', {}, edit(j, 5)),
-      el('td', {}, el('button', { class: 'link', text: '✕', 'aria-label': 'Remove consumable', onclick: () => { c.rows.splice(j, 1); c.isNew = {}; c.dirty = true; renderAll(); } }))]));
-    const missing = c.rows.filter((r) => isPh(r[1])).length;
+      el('td', {}, el('button', { class: 'link', text: '✕', title: 'Leave out of this offer', 'aria-label': 'Leave ' + (r[2] || 'consumable') + ' out of this offer', onclick: () => {
+        if (!c.isNew[j]) { hideCons(m, r[2], r[1]); return; }
+        c.rows.splice(j, 1); const nw = {}; for (const k of Object.keys(c.isNew)) if (Number(k) !== j) nw[Number(k) > j ? k - 1 : k] = true; c.isNew = nw; renderAll(); } }))])).filter(Boolean);
+    const missing = c.rows.filter((r) => shown(r) && isPh(r[1])).length;
     const msg = c.msg ? el('p', { class: 'status' + (c.msg.err ? ' err' : c.msg.ok ? ' ok' : ''), style: 'margin:6px 0 0' },
       c.msg.busy ? [el('span', { class: 'spin' }), document.createTextNode(' ' + c.msg.text)] : c.msg.text) : null;
     return el('details', { class: 'cons', ...(missing || c.dirty || c.msg ? { open: '' } : {}) }, [
@@ -1790,14 +1908,17 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
           : S.isOwner && S.sheet && S.sheet.err ? el('span', { class: 'chip bad', text: 'Consumables sheet not reachable', title: S.sheet.err }) : null,
         S.isOwner && S.sheet && S.sheet.err ? el('button', { class: 'link', text: 'Retry', onclick: (ev) => { ev.preventDefault(); loadSheet(); } }) : null,
         missing ? el('span', { class: 'chip bad', text: `${missing} PN missing` }) : el('span', { class: 'chip ok', text: 'All PNs in' }),
-        c.dirty ? el('span', { class: 'chip warn', text: 'Not saved' }) : null]),
+        c.dirty ? el('span', { class: 'chip warn', text: window.WEB_APP ? 'Changed for this offer' : 'Not saved' }) : null]),
       el('div', { class: 'cons-actions' }, [
-        el('label', { class: 'btn' }, [document.createTextNode('Read Consumable List'), fileIn]),
+        window.WEB_APP ? null : el('label', { class: 'btn' }, [document.createTextNode('Read Consumable List'), fileIn]),
         el('button', { class: 'link', text: '+ Add consumable', onclick: () => { c.rows.push(['CRU', '[PN]', '', '', '', '—']); c.isNew[c.rows.length - 1] = true; c.dirty = true; renderAll(); } }),
-        c.dirty ? el('button', { class: 'btn primary', text: 'Save to library', onclick: () => saveConsumables(m) }) : null,
+        c.dirty && !window.WEB_APP ? el('button', { class: 'btn primary', text: 'Save to library', onclick: () => saveConsumables(m) }) : null,
         c.dirty ? el('button', { class: 'link', text: 'Discard changes', onclick: () => { m.cons = null; renderAll(); } }) : null]),
       el('div', { class: 'tbl' }, el('table', {}, [el('thead', {}, el('tr', {}, ['Type', 'Order code (PN)', 'Item', 'Description', 'الوصف', 'Yield', ''].map((h) => el('th', { text: h })))), el('tbody', {}, rows)])),
-      el('p', { class: 'note', style: 'margin:6px 0 0' }, [document.createTextNode('The master list is the '),
+      gone.length ? el('div', { class: 'cons-actions', style: 'margin:8px 0 0' }, [el('span', { class: 'chip warn', text: `${gone.length} left out of this offer` }),
+        ...gone.map(([k, name]) => el('button', { class: 'link', text: '↩ ' + name, title: 'Put back in this offer', onclick: () => { delete m.consHide[k]; renderAll(); } }))]) : null,
+      window.WEB_APP ? el('p', { class: 'note', style: 'margin:6px 0 0', text: 'Your changes here, ✕ included, are for this offer only. To change the library for everyone, ask Ahmed (Presales).' })
+        : el('p', { class: 'note', style: 'margin:6px 0 0' }, [document.createTextNode('✕ leaves a line out of this offer only; the library keeps it. To delete it for good, delete its row in the master sheet. The master list is the '),
         el('a', { href: 'https://docs.google.com/spreadsheets/d/' + SHEET_ID() + '/edit', target: '_blank', rel: 'noopener', text: 'Consumables Master sheet' }),
         document.createTextNode(' in Drive (02 Products): edit it there, or upload the Foliant Consumable List here (PDF or screenshot). Save updates both the library and the sheet.' + (S.sheet && S.sheet.err ? ' Sheet not read: ' + S.sheet.err : ''))]),
       msg]);
@@ -1886,7 +2007,8 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
   let MCUR = savedCur('offer.currency'), CCUR = savedCur('offer.consCurrency');
   const curCode = () => MCUR, consCode = () => CCUR;
   const typedIncl = () => $('vatMode').value === 'incl';
-  const priceLabel = (c = MCUR) => `Unit price (${c}, ${typedIncl() ? 'incl.' : 'excl.'} VAT)`;
+  const consIncl = () => $('consVatMode').value === 'incl';
+  const priceLabel = (c = MCUR, incl = typedIncl()) => `Unit price (${c}, ${incl ? 'incl.' : 'excl.'} VAT)`;
   function curToggle(label, get, set, key) {
     const wrap = el('div', { class: 'co-pick cur-pick', role: 'group', 'aria-label': label });
     for (const c of ['EGP', 'EUR']) wrap.append(el('button', { type: 'button', 'aria-pressed': get() === c ? 'true' : 'false', text: c === 'EGP' ? 'EGP – جنيه' : 'EUR – يورو',
@@ -1913,7 +2035,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
   function renderPrices() {
     const box = $('prices'); box.textContent = '';
     const ready = S.machines.filter((m) => m.status === 'ready' && m.libId && S.lib[m.libId]);
-    if (!ready.length) { box.append(el('p', { class: 'empty', text: 'Prices appear here once a machine is added.' })); return; }
+    if (!ready.length) { box.append(el('p', { class: 'empty', text: 'Prices appear here once a machine is added.' })); renderTotal(); return; }
     for (const m of ready) {
       const lib = dealLib(m);
       const pin = (val, set, label, w) => { const i = el('input', { value: val, inputmode: 'decimal', 'aria-label': label, style: w ? `width:${w}` : null });
@@ -1931,21 +2053,50 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
         cb.addEventListener('change', () => { if (cb.checked) inOff[item] = num(q.value) || 1; else delete inOff[item]; q.hidden = !cb.checked; renderTotal(); });
         q.addEventListener('input', () => { if (cb.checked) inOff[item] = num(q.value) || 1; renderTotal(); });
         return el('label', { style: 'display:inline-flex;gap:8px;align-items:center;margin:0' }, [cb, q]); };
-      const cons = el('table', {}, [el('thead', {}, el('tr', {}, [el('th', { text: 'Consumable' }), el('th', { text: 'Description' }), el('th', { text: priceLabel(CCUR) }), el('th', { text: 'In quotation · qty' })])),
+      const cons = el('table', {}, [el('thead', {}, el('tr', {}, [el('th', { text: 'Consumable' }), el('th', { text: 'Description' }), el('th', { text: priceLabel(CCUR, consIncl()) }), el('th', { text: 'In quotation · qty' }), el('th', { text: '' })])),
         el('tbody', {}, lib.priceList.map(([item, arDesc]) => el('tr', {}, [el('td', { text: item }), el('td', { class: 'ar', text: arDesc }),
-          el('td', {}, pin(m.consumablePrices[item] || '', (v) => (m.consumablePrices[item] = v), item + ' price')), el('td', {}, offerPick(item))])))]);
+          el('td', {}, pin(m.consumablePrices[item] || '', (v) => (m.consumablePrices[item] = v), item + ' price')), el('td', {}, offerPick(item)),
+            el('td', {}, el('button', { class: 'link', text: '✕', title: 'Leave out of this offer', 'aria-label': 'Leave ' + item + ' out of this offer', onclick: () => hideCons(m, item) }))])))]);
       box.append(el('div', { class: 'price-block' }, [el('h3', { text: machineName(m) + (isAlt(m) ? '  ·  alternative to ' + machineName(S.machines.find((x) => x.uid === m.altOf)) : '') }), top,
         curToggle('Consumables currency', consCode, (c) => (CCUR = c), 'offer.consCurrency'), el('div', { class: 'tbl' }, cons)]));
     }
     box.append(el('div', { class: 'total', id: 'total' })); renderTotal();
   }
+  // ---------- purchase or installments ----------
+  const PLAN = { on: false, dpType: 'pct', dp: '', n: '', step: 1, first: '', downDate: '', over: {} };
+  let planPm = { total: null, cur: 'EGP' };
+  const money2 = (x) => (x == null ? '—' : x.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(x) ? 0 : 2, maximumFractionDigits: 2 }));
+  function renderPlan() {
+    document.querySelectorAll('#planPick button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.plan === 'inst') === PLAN.on)));
+    $('planBox').hidden = !PLAN.on; $('payNote').hidden = !PLAN.on; $('payment').disabled = $('paymentPick').disabled = PLAN.on;
+    const v = $('planView'); v.textContent = ''; if (!PLAN.on) return;
+    const q = InfinityOffer.installmentPlan(planPm.total, PLAN, planPm.cur), c = planPm.cur;
+    if (q.err) v.append(el('p', { class: 'status err', style: 'margin:0', text: q.err }));
+    if (planPm.total == null) v.append(el('p', { class: 'note', style: 'margin:0 0 8px', text: 'Add the machine prices to see the amounts.' }));
+    if (q.total != null && q.down != null) v.append(el('div', { class: 'plan-sum', style: 'margin:0 0 10px' }, [`Total incl. VAT ${money2(q.total)} ${c}`, `Down payment ${money2(q.down)}`, `Left ${money2(q.rest)}`, q.n ? `${q.n} × ${money2(q.each)}` : null]
+      .filter(Boolean).map((x) => el('strong', { text: x }))));
+    if (!q.n) return;
+    const dateIn = (val, label, set) => { const i = el('input', { type: 'date', value: val, 'aria-label': label }); i.addEventListener('change', () => set(i.value)); return i; };
+    const tr = (name, d, amt, bal) => el('tr', {}, [el('td', { text: name }), el('td', {}, d), el('td', { class: 'num', text: money2(amt) }), el('td', { class: 'num', text: money2(bal) })]);
+    v.append(el('div', { class: 'tbl' }, el('table', {}, [el('thead', {}, el('tr', {}, [el('th', { text: 'Payment' }), el('th', { text: 'Due date' }), el('th', { class: 'num', text: 'Amount' }), el('th', { class: 'num', text: 'Left after' })])),
+      el('tbody', {}, [q.noDown ? null : tr('Down payment', dateIn(PLAN.downDate, 'Down payment date', (x) => { PLAN.downDate = x; }), q.down, q.rest),
+        ...q.rows.map((r) => tr('Installment ' + (r.i + 1), dateIn(r.date, `Installment ${r.i + 1} date`, (x) => { PLAN.over[r.i] = x; }), r.amt, r.bal))].filter(Boolean))])));
+    if (q.n > 1 && q.each != null && q.rows[q.n - 1].amt !== q.each) v.append(el('p', { class: 'note', style: 'margin:8px 0 0', text: 'The last installment is slightly different so the total comes out exact.' }));
+  }
+  document.querySelectorAll('#planPick button').forEach((b) => b.addEventListener('click', () => { PLAN.on = b.dataset.plan === 'inst'; renderPlan(); renderTodo(); }));
+  for (const [id, k] of [['planDp', 'dp'], ['planDpType', 'dpType'], ['planN', 'n'], ['planStep', 'step'], ['planFirst', 'first']])
+    $(id).addEventListener(id === 'planDp' || id === 'planN' ? 'input' : 'change', () => { PLAN[k] = $(id).value.trim(); if (k === 'first' || k === 'step') PLAN.over = {}; renderPlan(); renderTodo(); });
   function renderTotal() {
+    try { renderTotalLine(); } finally { renderPlan(); }
+  }
+  function renderTotalLine() {
+    planPm = { total: null, cur: curCode() };
     const t = $('total'); if (!t) return; t.textContent = '';
     const ready = S.machines.filter((m) => m.status === 'ready' && m.libId && S.lib[m.libId]);
     const mains = ready.filter((m) => !isAlt(m)), alts = ready.filter(isAlt), same = curCode() === consCode();
-    const consLines = (m) => { const pl = dealLib(m).priceList || []; return Object.entries(m.consInOffer || {}).filter(([it]) => pl.some((p) => p[0] === it)).map(([it, q]) => ({ unit: num(m.consumablePrices[it]), qty: num(q) || 1 })); };
+    const consLines = (m) => { const pl = dealLib(m).priceList || []; return Object.entries(m.consInOffer || {}).filter(([it]) => pl.some((p) => p[0] === it)).map(([it, q]) => ({ unit: num(m.consumablePrices[it]), qty: num(q) || 1, incl: consIncl() })); };
     const lines = (list, cons) => list.flatMap((m) => [...(cons === 'only' ? [] : [{ unit: num(m.unitPrice), qty: num(m.qty) || 1 }]), ...(cons ? consLines(m) : [])]);
-    const pm = InfinityOffer.priceMath(lines(mains, same), typedIncl());
+    const pm = InfinityOffer.priceMath(lines(mains, same), typedIncl()); planPm.total = mains.length ? pm.grandInc : null;
     if (pm.grandInc == null) { t.append(el('span', { class: 'note', text: 'Total: add every machine price to see the total and the amount in words.' })); return; }
     const c = curCode(), f2 = (x) => x.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(x) ? 0 : 2, maximumFractionDigits: 2 });
     t.append(el('span', { text: `Excl. VAT ${f2(pm.grandEx)} ${c}  ·  VAT 14% ${f2(pm.vat)} ${c}  ·  Total incl. VAT` }), el('span', { class: 'big', text: f2(pm.grandInc) + ' ' + c }),
@@ -1958,6 +2109,21 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       if (pa.grandInc != null) t.append(el('span', { class: 'note', style: 'display:block', text: `Alternative offer (${machineName(a)} instead of ${machineName(S.machines.find((x) => x.uid === a.altOf))}): total incl. VAT ${pa.grandInc.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${c}` })); }
   }
 
+  // entries that would put a wrong figure in the offer: they block the download instead of being ignored
+  function entryErrors(ready) {
+    const out = [];
+    if (!$('mobile').value.trim()) out.push('Type your mobile in step 2 (only once: this browser remembers it)');
+    if (!$('repCode').value.trim()) out.push('Type your sales rep code in step 2 (only once: this browser remembers it)');
+    const typed = (v) => String(v ?? '').trim() !== '', whole = (v) => { const x = num(v); return x != null && x >= 1 && Number.isInteger(x); };
+    for (const m of ready) { const name = S.lib[m.libId].model;
+      if (!whole(m.qty)) out.push(`${name}: number of machines must be a whole number, 1 or more`);
+      if (typed(m.unitPrice) && num(m.unitPrice) == null) out.push(`${name}: the unit price "${m.unitPrice}" is not a clear number`);
+      else if (num(m.unitPrice) === 0) out.push(`${name}: the unit price is 0. Type the price, or leave it empty`);
+      for (const [it] of dealLib(m).priceList) { const v = (m.consumablePrices || {})[it]; if (typed(v) && num(v) == null) out.push(`${name}: the ${it} price "${v}" is not a clear number`); } }
+    if (PLAN.on) { const q = InfinityOffer.installmentPlan(planPm.total, PLAN, planPm.cur); if (q.err) out.push('Installments: ' + q.err);
+      else if (typed(PLAN.dp) && num(PLAN.dp) == null) out.push(`Installments: the down payment "${PLAN.dp}" is not a clear number`); }
+    return out;
+  }
   function renderTodo() {
     const wrap = $('todoWrap'); wrap.textContent = '';
     const ready = S.machines.filter((m) => m.status === 'ready' && m.libId && S.lib[m.libId]);
@@ -1966,11 +2132,18 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     $('genBtn').disabled = !ready.length || noName || S.machines.some((m) => m.status === 'reading');
     if (ready.length && noName) wrap.append(el('p', { class: 'status err', text: 'Write your name in "Prepared by" (step 4) to generate the offer.' }));
     if (!ready.length) { wrap.append(el('p', { class: 'empty', text: 'Add at least one machine that is in the library.' })); return; }
+    const wrong = entryErrors(ready);
+    if (wrong.length) { $('genBtn').disabled = true; wrap.append(el('p', { class: 'status err', style: 'margin:0', text: 'Fix these before downloading:' }), el('ul', { class: 'todo status err' }, wrong.map((x) => el('li', { text: x })))); }
     const todo = [];
+    if (!$('date').value.trim()) todo.push('Offer date');
+    if (!$('validityDays').value.trim()) todo.push('Validity (days)');
+    if ($('deliveryUnit').value !== 'stock' && !$('delivery').value.trim()) todo.push('مدة التوريد');
+    if (!PLAN.on && !$('payment').value.trim()) todo.push('السداد');
     if (!$('customerEn').value.trim() && !$('customerAr').value.trim()) todo.push('Customer name');
     if (!$('customerAr').value.trim()) todo.push('اسم العميل (عربي)');
     if (!$('tel').value.trim()) todo.push('Infinity phone');
-    if (!$('repCode').value.trim()) todo.push('Sales rep code');
+    if (PLAN.on) { const q = InfinityOffer.installmentPlan(planPm.total, PLAN, planPm.cur);
+      if (q.pct == null && (q.down == null)) todo.push('Installments: down payment (type 0 if there is none)'); if (!q.n) todo.push('Installments: number of installments'); }
     for (const m of ready) { const lib = dealLib(m);
       if (num(m.unitPrice) == null) todo.push(`${lib.model}: unit price`);
       const miss = lib.priceList.filter(([it]) => num(m.consumablePrices[it]) == null).length; if (miss) todo.push(`${lib.model}: ${miss} consumable price(s)`);
@@ -2074,7 +2247,7 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
   }
   async function logOffer(entry) {
     if (window.OFFER_LOG_URL) {   // web app: each offer is posted to the owner's log sheet
-      try { fetch(window.OFFER_LOG_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ at: new Date().toISOString() }, entry)) }); } catch (e) {}
+      try { fetch(window.OFFER_LOG_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ at: new Date().toISOString() }, entry)) }).catch(() => {}); } catch (e) {}
     }
     if (!S.db || !S.viewerId) return;
     const ref = S.db.doc('offers/' + S.viewerId);
@@ -2149,8 +2322,8 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
     try { await S.db.doc('config/payments').set({ terms }); } catch (e) {}
   }
   // currency and "prices typed with / without VAT": remembered in this browser
-  for (const [id, key] of [['vatMode', 'offer.vatMode']]) {
-    try { const v = localStorage.getItem(key); if (v && $(id).querySelector(`option[value="${v}"]`)) $(id).value = v; } catch (e) {}
+  for (const [id, key] of [['vatMode', 'offer.vatMode'], ['consVatMode', 'offer.consVatMode']]) {
+    try { const v = localStorage.getItem(key) || localStorage.getItem('offer.vatMode'); if (v && $(id).querySelector(`option[value="${v}"]`)) $(id).value = v; } catch (e) {}
     $(id).addEventListener('change', () => { try { localStorage.setItem(key, $(id).value); } catch (e) {} renderPrices(); });
   }
   try { const v = localStorage.getItem('offer.withStrengths'); if (v !== null) $('withStrengths').checked = v === '1'; } catch (e) {}
@@ -2173,7 +2346,8 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       for (const k of FIELDS) ctx[k] = $(k).value;
       ctx.attachments = $('withAttach').checked;
       ctx.strengths = $('withStrengths').checked;
-      ctx.currency = curCode(); ctx.consCurrency = consCode(); ctx.pricesIncludeVat = typedIncl();
+      ctx.currency = curCode(); ctx.consCurrency = consCode(); ctx.pricesIncludeVat = typedIncl(); ctx.consPricesIncludeVat = consIncl();
+      ctx.installments = PLAN.on ? JSON.parse(JSON.stringify(PLAN)) : null;
       const bytes = await packDocx(ctx), out = new Blob([bytes], { type: DOCX });
       const clean = (s) => String(s || '').replace(/[\\/:*?"<>|\n\r\t]+/g, '-').replace(/\s+/g, ' ').trim();
       const base = clean(ctx.customerEn.trim() || ctx.customerAr.trim() || 'Customer') + '_' + ready.map((m) => clean(S.lib[m.libId].model)).join(' + ');
@@ -2182,16 +2356,17 @@ input.ph { background: var(--hl); color: var(--ink); } tr.new td { background: v
       if (S.caps.mcp) { try { saved = await saveOfferToDrive(bytes, base, ctx); name = saved.name; } catch (e) { driveErr = (e && e.message) || String(e); } }
       if (!S.caps.downloads) throw new Error('Downloads are not available in this view. Open the page in claude.ai.' + (saved ? ' The offer was saved to Drive as ' + name + '.' : ''));
       await S.caps.downloads.save({ filename: name, data: out });
-      rememberPayTerm(ctx.payment);
+      if (!ctx.installments) rememberPayTerm(ctx.payment);
       { const pm = InfinityOffer.priceMath(ctx.machines.filter((m) => m.role !== 'alt').flatMap((m) => [{ unit: num(m.unitPrice), qty: num(m.qty) || 1 },
-          ...(ctx.currency === ctx.consCurrency ? Object.entries(m.consInOffer || {}).filter(([it]) => (m.lib.priceList || []).some((p) => p[0] === it)).map(([it, q]) => ({ unit: num((m.consumablePrices || {})[it]), qty: num(q) || 1 })) : [])]), ctx.pricesIncludeVat);
+          ...(ctx.currency === ctx.consCurrency ? Object.entries(m.consInOffer || {}).filter(([it]) => (m.lib.priceList || []).some((p) => p[0] === it)).map(([it, q]) => ({ unit: num((m.consumablePrices || {})[it]), qty: num(q) || 1, incl: ctx.consPricesIncludeVat })) : [])]), ctx.pricesIncludeVat);
         logOffer({ by: $('preparedBy').value.trim(), customer: (ctx.customerEn || ctx.customerAr || '').trim(), models: ready.map((m) => S.lib[m.libId].model + ((num(m.qty) || 1) > 1 ? ' x ' + num(m.qty) : '') + (isAlt(m) ? ' (alternative)' : '')).join(' + '),
           total: pm.grandInc != null ? pm.grandInc.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '', currency: ctx.currency, file: name,
           drive: saved ? 'Saved' : (driveErr ? 'Not saved' : 'Skipped'), config: configText(ready), company: ci.company.nameEn || '', deviceId: DEVICE.id, device: DEVICE.info }); }
       status.className = driveErr ? 'status err' : 'status ok'; status.textContent = '';
       status.append('Saved ' + name + (saved ? ' and a copy in Drive (' : '. ') );
       if (saved) { status.append(el('a', { href: saved.url || ('https://drive.google.com/drive/folders/' + OFFERS_FOLDER()), target: '_blank', rel: 'noopener', text: '06 Generated Offers' }), ').' + (saved.light ? ' The Drive copy has lighter pictures so it fits the upload limit; the downloaded file is full quality.' : '')); }
-      if (driveErr) {
+      if (driveErr && !S.isOwner) { status.className = 'status ok'; status.append(' No copy went to the shared Drive folder, because this account has no access to it. Your downloaded file is complete.'); }
+      else if (driveErr) {
         status.append(' The Drive copy was not saved: ' + driveErr + ' ');
         const again = el('button', { class: 'link', text: 'Save to Drive again' });
         again.addEventListener('click', async () => {
